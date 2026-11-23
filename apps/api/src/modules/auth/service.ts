@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import type { LoginInput, RegisterInput, SessionUser } from "@corelogistics/contracts";
+import type { LoginInput, RegisterInput, SessionUser, SetupInput } from "@corelogistics/contracts";
 import type { FastifyRequest } from "fastify";
 import { many, newId, nowIso, one, run, tx } from "../../db.js";
 import { conflict, forbidden, HttpError, unauthorized } from "../../errors.js";
@@ -154,6 +154,31 @@ function nextDriverCode(): string {
   return `D${String(n).padStart(2, "0")}`;
 }
 
+export function needsSetup(): boolean {
+  return Number(one<{ n: number }>("SELECT COUNT(*) AS n FROM users")?.n ?? 0) === 0;
+}
+
+export function setupFirstAdmin(input: SetupInput): { token: string; user: SessionUser } {
+  return tx(() => {
+    const existingCount = Number(one<{ n: number }>("SELECT COUNT(*) AS n FROM users")?.n ?? 0);
+    if (existingCount > 0) {
+      throw conflict("Initial setup has already been completed");
+    }
+    const username = input.username.trim().toLowerCase();
+    const userId = newId("usr");
+    const createdAt = nowIso();
+    run(
+      "INSERT INTO users (id, username, password_hash, name, role, driver_id, created_at) VALUES (?, ?, ?, ?, 'tower', NULL, ?)",
+      [userId, username, hashPassword(input.password), input.name.trim(), createdAt],
+    );
+    const user = userById(userId)!;
+    const token = randomBytes(24).toString("base64url");
+    const expires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
+    run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [token, user.id, expires]);
+    return { token, user };
+  });
+}
+
 export function register(input: RegisterInput): { token: string; user: SessionUser } {
   return tx(() => {
     const username = input.username.trim().toLowerCase();
@@ -161,6 +186,9 @@ export function register(input: RegisterInput): { token: string; user: SessionUs
       throw conflict("Username is already taken");
     }
     const role = input.role ?? "driver";
+    if (role !== "driver") {
+      throw forbidden("Only driver accounts can self-register");
+    }
     let driverId: string | null = null;
     if (role === "driver") {
       driverId = newId("drv");

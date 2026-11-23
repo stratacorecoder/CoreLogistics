@@ -87,6 +87,8 @@ function ShipmentPanel({ shipment, trips, allTrips, refs }: { shipment: Shipment
   const mine = (hus.data ?? []).filter((h) => h.shipmentId === shipment.id || (h.orderId && shipment.orderIds.includes(h.orderId)));
   const xd = (crossDock.data ?? []).filter((h) => trip && h.destinationSiteId === trip.destinationSiteId);
   const staged = mine.filter((h) => h.status === "staged");
+  const weightPct = shipment.capacityKg ? Math.round((shipment.loadedWeightKg / shipment.capacityKg) * 100) : 0;
+  const volPct = shipment.capacityM3 ? Math.round((shipment.loadedVolumeM3 / shipment.capacityM3) * 100) : 0;
 
   return (
     <div className="stack wh-detail-stack">
@@ -104,6 +106,30 @@ function ShipmentPanel({ shipment, trips, allTrips, refs }: { shipment: Shipment
         }
       >
         <div className="stack">
+          <div className="wh-kpi-strip">
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Loaded HUs</span>
+              <span className="wh-kpi-val">
+                {shipment.huLoaded}/{shipment.huTotal}
+              </span>
+              <span className="wh-kpi-unit">{staged.length} staged ready</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Weight Load</span>
+              <span className="wh-kpi-val">{shipment.capacityKg ? `${weightPct}%` : formatKg(shipment.loadedWeightKg)}</span>
+              <span className="wh-kpi-unit">{formatKg(shipment.loadedWeightKg)}</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Volume Load</span>
+              <span className="wh-kpi-val">{shipment.capacityM3 ? `${volPct}%` : `${shipment.loadedVolumeM3.toFixed(1)} m³`}</span>
+              <span className="wh-kpi-unit">{shipment.loadedVolumeM3.toFixed(1)} m³</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Assigned Dock</span>
+              <span className="wh-kpi-val">{shipment.dockCode ?? "Pending"}</span>
+              <span className="wh-kpi-unit">{shipment.vehicleId ? refs.plate(shipment.vehicleId) : "No truck"}</span>
+            </div>
+          </div>
           {shipment.status === "planning" ? (
             <Field label="Trip">
               <select

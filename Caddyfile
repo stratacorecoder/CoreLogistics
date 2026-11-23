@@ -5,6 +5,13 @@
 (corelogistics) {
   encode zstd gzip
 
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+
   handle_path /api/* {
     reverse_proxy api:3100 {
       flush_interval -1

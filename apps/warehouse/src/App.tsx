@@ -14,7 +14,7 @@ const FloorAnalyticsView = lazy(() => import("./FloorAnalyticsView").then((m) =>
 type View = "receive" | "sort" | "putaway" | "pick" | "ship" | "stock" | "analytics";
 
 export default function App() {
-  const { user, ready, signIn, register, signOut } = useAuth("warehouse");
+  const { user, ready, needsSetup, signIn, register, setup, signOut } = useAuth("warehouse");
   const refs = useRefs(Boolean(user));
   const [view, setView] = useLocalState<View>("wh.view", "receive");
   const [siteId, setSiteIdRaw] = useLocalState<string | null>("wh.site", null);
@@ -50,7 +50,7 @@ export default function App() {
   });
 
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="warehouse" />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} onSetup={setup} needsSetup={needsSetup} defaultRole="warehouse" />;
 
   const s = summary.data;
   const totalCap = s?.capacityByZone.reduce((acc, z) => acc + z.capacity, 0) ?? 0;

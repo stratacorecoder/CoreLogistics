@@ -9,8 +9,9 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { one } from "../../db.js";
-import { notFound } from "../../errors.js";
+import { forbidden, notFound } from "../../errors.js";
 import { ctxOf, emit, listEvents } from "../../events.js";
+import { sessionUser, tokenOf } from "../auth/service.js";
 
 function toNudge(
   event: ReturnType<typeof listEvents>[number],
@@ -51,8 +52,22 @@ export default async function opsRoutes(app: FastifyInstance) {
       },
     },
     async (req) => {
+      const user = sessionUser(tokenOf(req));
       const { targetRole, siteId, driverId, openOnly, limit } = req.query;
-      const nudges = listEvents({ siteId, driverId, type: "ops.nudge", limit: Math.min(300, limit * 3) });
+      let effectiveTargetRole = targetRole;
+      let effectiveDriverId = driverId;
+      if (user?.role === "driver") {
+        if (!user.driverId) throw forbidden("This login is not tied to a driver record");
+        if (driverId && driverId !== user.driverId) {
+          throw forbidden("You may only view nudges addressed to you");
+        }
+        if (targetRole && targetRole !== "driver") {
+          throw forbidden("Drivers may only view driver nudges");
+        }
+        effectiveTargetRole = "driver";
+        effectiveDriverId = undefined;
+      }
+      const nudges = listEvents({ siteId, driverId: effectiveDriverId, type: "ops.nudge", limit: Math.min(300, limit * 3) });
       const acks = listEvents({ type: "ops.nudge_ack", limit: 300 });
       const ackMap = new Map<number, (typeof acks)[number]>();
       for (const ack of acks) {
@@ -61,7 +76,12 @@ export default async function opsRoutes(app: FastifyInstance) {
       }
       return nudges
         .map((e) => toNudge(e, ackMap))
-        .filter((n) => (!targetRole || n.targetRole === targetRole) && (openOnly !== "true" || !n.ackedAt))
+        .filter((n) => {
+          if (effectiveTargetRole && n.targetRole !== effectiveTargetRole) return false;
+          if (user?.role === "driver" && n.driverId && n.driverId !== user.driverId) return false;
+          if (openOnly === "true" && n.ackedAt) return false;
+          return true;
+        })
         .slice(0, limit);
     },
   );

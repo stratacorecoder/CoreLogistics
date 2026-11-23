@@ -8,7 +8,7 @@ import {
   type LocationStatus,
   type SiteLayout,
 } from "@corelogistics/contracts";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 export interface MapCell {
   x: number;
@@ -401,36 +401,35 @@ export function MapLegend({ kinds }: { kinds?: CellKind[] }) {
   );
 }
 
-/** Grow a live map to its panel. Cells stay square when the column is too narrow to read. */
+/** Fit the live map to its panel, with scrollable space for cells that cannot shrink further. */
 export function useFitMapCells(cols: number, rows: number) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const [cell, setCell] = useState({ w: 36, h: 36 });
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el || cols < 1 || rows < 1) return;
+    if (!viewport || cols < 1 || rows < 1) return;
     const fit = () => {
-      const frame = el.querySelector<HTMLElement>(".site-map-frame");
+      const frame = viewport.querySelector<HTMLElement>(".site-map-frame");
       const frameStyle = frame ? getComputedStyle(frame) : null;
       const padX = frameStyle ? parseFloat(frameStyle.paddingLeft) + parseFloat(frameStyle.paddingRight) : 24;
       const padY = frameStyle ? parseFloat(frameStyle.paddingTop) + parseFloat(frameStyle.paddingBottom) : 20;
       const borderX = frameStyle ? parseFloat(frameStyle.borderLeftWidth) + parseFloat(frameStyle.borderRightWidth) : 2;
       const borderY = frameStyle ? parseFloat(frameStyle.borderTopWidth) + parseFloat(frameStyle.borderBottomWidth) : 2;
       const gap = 2;
-      const availW = el.clientWidth - padX - borderX - 26 - gap * cols;
-      const availH = el.clientHeight - padY - borderY - 44 - gap * (rows + 1);
+      const availW = viewport.clientWidth - padX - borderX - 26 - gap * cols;
+      const availH = viewport.clientHeight - padY - borderY - 44 - gap * (rows + 1);
       const rawW = Math.floor(availW / cols);
       const rawH = Math.floor(availH / rows);
-      if (!Number.isFinite(rawW) || !Number.isFinite(rawH) || rawW < 8 || rawH < 8) return;
-      const w = Math.min(rawW, 72);
-      const h = Math.min(rawW >= 28 ? rawH : rawW, 88);
-      setCell({ w, h });
+      const minCellSize = 22;
+      const w = Math.max(minCellSize, Math.min(rawW, 72));
+      const h = Math.max(minCellSize, Math.min(rawW >= 28 ? rawH : w, 88));
+      setCell((previous) => previous.w === w && previous.h === h ? previous : { w, h });
     };
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(el);
+    observer.observe(viewport);
     return () => observer.disconnect();
-  }, [cols, rows]);
+  }, [cols, rows, viewport]);
 
-  return { ref, cell };
+  return { ref: setViewport, cell };
 }

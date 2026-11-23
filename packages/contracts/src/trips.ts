@@ -142,7 +142,7 @@ export const TripCompleteInputSchema = z.object({
     .trim()
     .max(150_000)
     .refine(
-      (val) => !val || /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(val),
+      (val) => !val || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(val),
       { message: "Signature must be a valid base64 image data URL" },
     )
     .optional()

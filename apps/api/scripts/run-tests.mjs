@@ -14,6 +14,7 @@ const files = [
   "src/copilot-ask.test.ts",
   "src/stock-confirm.test.ts",
   "src/operator-access.test.ts",
+  "src/setup.test.ts",
   "src/release-validation.test.ts",
 ];
 

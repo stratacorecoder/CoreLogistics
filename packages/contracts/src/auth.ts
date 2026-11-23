@@ -40,3 +40,15 @@ export const LoginResponseSchema = z.object({
   user: SessionUserSchema,
 });
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+
+export const AuthStatusSchema = z.object({
+  needsSetup: z.boolean(),
+});
+export type AuthStatus = z.infer<typeof AuthStatusSchema>;
+
+export const SetupInputSchema = z.object({
+  username: RegisterInputSchema.shape.username,
+  password: z.string().min(8).max(128),
+  name: RegisterInputSchema.shape.name,
+});
+export type SetupInput = z.input<typeof SetupInputSchema>;

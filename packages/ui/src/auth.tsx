@@ -1,4 +1,4 @@
-import type { AppRoleId, LoginResponse, RegisterInput, SessionUser } from "@corelogistics/contracts";
+import type { AppRoleId, AuthStatus, LoginResponse, RegisterInput, SessionUser, SetupInput } from "@corelogistics/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { api, clearSession, setActor } from "./api.js";
 import { closeSource } from "./live.js";
@@ -41,6 +41,7 @@ function goToRole(role: AppRoleId) {
 export function useAuth(home: AppRoleId) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -60,6 +61,7 @@ export function useAuth(home: AppRoleId) {
       .get<SessionUser>("/auth/me")
       .then((me) => {
         if (cancelled) return;
+        setNeedsSetup(false);
         setActor(me.name);
         if (me.role !== home) {
           goToRole(me.role);
@@ -68,12 +70,18 @@ export function useAuth(home: AppRoleId) {
         setUser(me);
         setReady(true);
       })
-      .catch(() => {
+      .catch(async () => {
         if (cancelled) return;
         closeSource();
         clearSession();
         setActor("");
-        setReady(true);
+        try {
+          const status = await api.get<AuthStatus>("/auth/status");
+          if (!cancelled) setNeedsSetup(status.needsSetup);
+        } catch {
+          /* ignore status check failure */
+        }
+        if (!cancelled) setReady(true);
       });
     return () => {
       cancelled = true;
@@ -106,6 +114,20 @@ export function useAuth(home: AppRoleId) {
     [home],
   );
 
+  const setup = useCallback(
+    async (input: SetupInput) => {
+      const res = await api.post<LoginResponse>("/auth/setup", input);
+      setNeedsSetup(false);
+      setActor(res.user.name);
+      if (res.user.role !== home) {
+        goToRole(res.user.role);
+        return;
+      }
+      setUser(res.user);
+    },
+    [home],
+  );
+
   const signOut = useCallback(async () => {
     try {
       await api.post("/auth/logout");
@@ -118,5 +140,5 @@ export function useAuth(home: AppRoleId) {
     setUser(null);
   }, []);
 
-  return { user, ready, signIn, register, signOut };
+  return { user, ready, needsSetup, signIn, register, setup, signOut };
 }

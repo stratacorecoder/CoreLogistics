@@ -84,12 +84,12 @@ function visitPriorityScore(v: GateVisit): number {
 }
 
 export default function App() {
-  const { user, ready, signIn, register, signOut } = useAuth("gate");
+  const { user, ready, needsSetup, signIn, register, setup, signOut } = useAuth("gate");
   const refs = useRefs(Boolean(user));
   const [siteId, setSiteIdRaw] = useLocalState<string | null>("gate.site", null);
   const setSiteId = useCallback((id: string) => setSiteIdRaw(id), [setSiteIdRaw]);
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="gate" />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} onSetup={setup} needsSetup={needsSetup} defaultRole="gate" />;
 
   return (
     <Shell

@@ -92,11 +92,38 @@ function OrderPanel({ order, refs, canOverride }: { order: Order; refs: Refs; ca
   const [stageAt, setStageAt] = useState("");
   const open = (picks.data ?? []).filter((p) => p.status === "open");
   const done = (picks.data ?? []).filter((p) => p.status === "done");
+  const totalOrdered = order.lines.reduce((n, l) => n + l.qty, 0);
+  const totalPicked = order.lines.reduce((n, l) => n + l.pickedQty, 0);
+  const fulfillmentPct = totalOrdered > 0 ? Math.min(100, Math.round((totalPicked / totalOrdered) * 100)) : 0;
 
   return (
     <div className="stack wh-detail-stack">
       <Panel title={`${order.code} → ${refs.siteName(order.customerSiteId)}`} actions={<Pill value={order.status} />}>
         <div className="stack">
+          <div className="wh-kpi-strip">
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Ordered</span>
+              <span className="wh-kpi-val">{totalOrdered}</span>
+              <span className="wh-kpi-unit">units</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Picked</span>
+              <span className="wh-kpi-val" style={{ color: totalPicked >= totalOrdered && totalOrdered > 0 ? "var(--ok)" : undefined }}>
+                {totalPicked}
+              </span>
+              <span className="wh-kpi-unit">units</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Open Picks</span>
+              <span className="wh-kpi-val">{open.length}</span>
+              <span className="wh-kpi-unit">tasks left</span>
+            </div>
+            <div className="wh-kpi-item">
+              <span className="wh-kpi-label">Fulfillment</span>
+              <span className="wh-kpi-val">{fulfillmentPct}%</span>
+              <span className="wh-kpi-unit">complete</span>
+            </div>
+          </div>
           <p className="muted small">Due {fmtDateTime(order.dueAt)}</p>
           <div className="table-wrap">
             <table className="table">

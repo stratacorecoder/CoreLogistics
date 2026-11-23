@@ -3,7 +3,20 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { originAllowedForRequest } from "../../app.js";
+import { one } from "../../db.js";
+import { forbidden } from "../../errors.js";
 import { listEvents, subscribe } from "../../events.js";
+import { sessionUser, tokenOf } from "../auth/service.js";
+
+function driverCanSeeEvent(driverId: string, e: EventRecord): boolean {
+  if (e.driverId === driverId) return true;
+  if (e.type === "ops.nudge" && e.payload?.targetRole === "driver" && !e.driverId) return true;
+  if (e.tripId) {
+    const trip = one<{ driver_id: string | null }>("SELECT driver_id FROM trips WHERE id = ?", [e.tripId]);
+    if (trip?.driver_id === driverId) return true;
+  }
+  return false;
+}
 
 export default async function streamRoutes(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -11,7 +24,24 @@ export default async function streamRoutes(app: FastifyInstance) {
   r.get(
     "/events",
     { schema: { tags: ["events"], summary: "Event log, newest first", querystring: EventQuerySchema, response: { 200: z.array(EventRecordSchema) } } },
-    async (req) => listEvents(req.query),
+    async (req) => {
+      const user = sessionUser(tokenOf(req));
+      if (user?.role === "driver") {
+        if (!user.driverId) throw forbidden("This login is not tied to a driver record");
+        if (req.query.driverId && req.query.driverId !== user.driverId) {
+          throw forbidden("You may only view your own events");
+        }
+        if (req.query.tripId) {
+          const trip = one<{ driver_id: string | null }>("SELECT driver_id FROM trips WHERE id = ?", [req.query.tripId]);
+          if (trip && trip.driver_id !== user.driverId) {
+            throw forbidden("This trip is assigned to another driver");
+          }
+        }
+        const events = listEvents({ ...req.query, limit: Math.min(500, req.query.limit * 4) });
+        return events.filter((e) => driverCanSeeEvent(user.driverId!, e)).slice(0, req.query.limit);
+      }
+      return listEvents(req.query);
+    },
   );
 
   r.get(
@@ -25,8 +55,16 @@ export default async function streamRoutes(app: FastifyInstance) {
       },
     },
     async (req, reply) => {
+      const user = sessionUser(tokenOf(req));
+      if (user?.role === "driver" && !user.driverId) {
+        throw forbidden("This login is not tied to a driver record");
+      }
       const { siteId } = req.query;
-      const wanted = (e: EventRecord) => !siteId || !e.siteId || e.siteId === siteId;
+      const wanted = (e: EventRecord) => {
+        if (siteId && e.siteId && e.siteId !== siteId) return false;
+        if (user?.role === "driver") return driverCanSeeEvent(user.driverId!, e);
+        return true;
+      };
       reply.hijack();
       const res = reply.raw;
       const rawOrigin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : undefined;
@@ -73,7 +111,7 @@ export default async function streamRoutes(app: FastifyInstance) {
       const lastId = Number(req.headers["last-event-id"]);
       if (Number.isFinite(lastId) && lastId > 0) {
         for (const e of listEvents({ afterId: lastId, siteId, limit: 200 }).reverse()) {
-          if (!send(e)) return;
+          if (wanted(e) && !send(e)) return;
         }
       }
 

@@ -6,8 +6,8 @@ services:
       target: api
     container_name: corelogistics-api
     restart: unless-stopped
-    ports:
-      - "${CORELOGISTICS_API_PORT:-3100}:3100"
+    expose:
+      - "3100"
     environment:
       - PORT=3100
       - LOG_LEVEL=${LOG_LEVEL:-info}
@@ -15,8 +15,10 @@ services:
       - CORELOGISTICS_DB=${CORELOGISTICS_DB:-corelogistics.db}
       - CORELOGISTICS_TRUST_PROXY=1
       - CORELOGISTICS_CORS_ORIGINS=${CORELOGISTICS_CORS_ORIGINS:-}
+      - CORELOGISTICS_OLLAMA=${CORELOGISTICS_OLLAMA:-0}
+      - CORELOGISTICS_OLLAMA_URL=${CORELOGISTICS_OLLAMA_URL:-}
     volumes:
-      - ./data:/app/data
+      - api_data:/app/data
     healthcheck:
       test:
         [
@@ -48,5 +50,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  api_data:
   caddy_data:
   caddy_config:

@@ -102,6 +102,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 10px;
 }
@@ -339,6 +340,10 @@
   gap: 12px;
   padding: 4px 2px 2px;
 }
+.network-board {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+}
+.live-summary,
 .live-rail {
   overflow: auto;
   min-height: 0;
@@ -358,15 +363,12 @@
 }
 @media (max-width: 1100px) {
   .live-board {
-    grid-template-columns: 1fr;
-    overflow-x: hidden;
-    overflow-y: auto;
-    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
   }
   .live-map-panel {
-    height: clamp(280px, 48vh, 420px);
-    min-height: 280px;
+    height: auto;
   }
+  .live-summary,
   .live-rail {
     overflow: visible;
   }
@@ -377,8 +379,20 @@
     flex: none;
   }
 }
+@media (min-width: 744px) and (max-width: 1100px) {
+  .designer-split {
+    grid-template-columns: minmax(210px, 240px) minmax(0, 1fr);
+  }
+  .designer-split > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .live-board { grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); }
+  .live-board > .live-rail { grid-column: 1 / -1; }
+  .network-board { grid-template-columns: minmax(0, 1fr) minmax(260px, 36%); }
+  .network-board > .live-rail { grid-column: auto; }
+}
 .live-map-panel .panel-body {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -388,10 +402,10 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
-  align-items: center;
-  justify-content: center;
   padding: 0;
-  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  .live-map-wrap { min-height: clamp(220px, 48dvh, 420px); }
 }
 .live-map-wrap .site-map-frame {
   margin: 0;
@@ -599,26 +613,52 @@
 .segmented {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
+  padding: 3px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--glass-bg-subtle);
+  border: 1px solid var(--line-bright);
+  background: var(--secondary);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
   gap: 2px;
 }
 .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 0;
   background: transparent;
-  color: var(--muted);
-  font-size: 11.5px;
+  color: var(--text);
+  font-size: 12px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.segmented button.is-on {
+.segmented button:hover:not(.is-on) {
   background: var(--panel-card);
   color: var(--text-heading);
-  box-shadow: var(--card-shadow);
+}
+.segmented button.is-on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.28);
+}
+.map-toolbar .btn-sm {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+.map-toolbar .btn-ghost {
+  background: var(--panel-card);
+  border: 1px solid var(--line-bright);
+  color: var(--text-heading);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.map-toolbar .btn-ghost:hover:not(:disabled) {
+  background: var(--panel-card-hover);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .dvr-bar {
@@ -667,19 +707,21 @@
 }
 
 .network-map-stage {
-  flex: 1;
-  min-height: 440px;
+  flex: 1 1 clamp(220px, 45dvh, 440px);
+  min-height: 0;
   display: flex;
   padding: 2px;
 }
 .network-leaflet-host {
   width: 100%;
-  height: 100%;
-  min-height: 440px;
+  min-height: 0;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--line);
   z-index: 1;
+}
+@media (max-width: 1100px) {
+  .network-map-stage { min-height: clamp(220px, 45dvh, 440px); }
 }
 .network-leaflet-host.is-dark .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(92%);
@@ -1074,10 +1116,17 @@
   }
 }
 @media (max-width: 1100px) {
-  .analytics-hero-grid,
   .analytics-charts-grid,
-  .analytics-detail-grid,
   .analytics-bottom-empty-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analytics-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 743px) {
+  .analytics-hero-grid,
+  .analytics-detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

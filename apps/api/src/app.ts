@@ -226,14 +226,18 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     },
     transform: jsonSchemaTransform,
   });
-  await app.register(swaggerUi, { routePrefix: "/docs" });
+  const docsEnabled = process.env.NODE_ENV !== "production" || process.env.CORELOGISTICS_ENABLE_DOCS === "1";
+  if (docsEnabled) {
+    await app.register(swaggerUi, { routePrefix: "/docs" });
+  }
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message });
     if (err.validation) return reply.code(400).send({ error: validationMessage(err) });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
     req.log.error(err);
-    return reply.code(500).send({ error: err.message || "Internal error" });
+    const message = process.env.NODE_ENV === "production" ? "Internal error" : err.message || "Internal error";
+    return reply.code(500).send({ error: message });
   });
 
   app.get("/health", { schema: { hide: true } }, async () => {
@@ -252,6 +256,8 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const path = req.url.split("?")[0]!;
     if (
       path === "/health" ||
+      path === "/auth/status" ||
+      path === "/auth/setup" ||
       path === "/auth/login" ||
       path === "/auth/register" ||
       path === "/docs" ||

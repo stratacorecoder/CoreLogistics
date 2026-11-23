@@ -1,4 +1,4 @@
-import { humanize, type EventRecord, type RegisterInput, type Site } from "@corelogistics/contracts";
+import { humanize, type EventRecord, type RegisterInput, type SetupInput, type Site } from "@corelogistics/contracts";
 import { LogOut, Moon, PanelLeft, PanelLeftClose, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getActor } from "./api.js";
@@ -373,10 +373,14 @@ export type AppRoleId = "tower" | "gate" | "warehouse" | "driver";
 export function LoginPage({
   onSubmit,
   onRegister,
+  onSetup,
+  needsSetup = false,
   defaultRole = "driver",
 }: {
   onSubmit: (username: string, password: string) => Promise<void>;
   onRegister?: (input: RegisterInput) => Promise<void>;
+  onSetup?: (input: SetupInput) => Promise<void>;
+  needsSetup?: boolean;
   defaultRole?: AppRoleId;
 }) {
   return (
@@ -384,6 +388,8 @@ export function LoginPage({
       brandName="CoreLogistics"
       onSubmit={onSubmit}
       onRegister={onRegister}
+      onSetup={onSetup}
+      needsSetup={needsSetup}
       defaultRole={defaultRole}
     />
   );

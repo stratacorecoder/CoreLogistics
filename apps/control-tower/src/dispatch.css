@@ -259,7 +259,7 @@
 .pipeline-mobile-head.stage-arrived .stage-icon { color: var(--ok); }
 .pipeline-mobile-head.stage-completed .stage-icon { color: var(--text-muted); }
 
-@media (max-width: 1100px) {
+@container (max-width: 1060px) {
   .dispatch-page {
     overflow: auto;
   }
@@ -279,7 +279,7 @@
     display: flex;
   }
   .pipeline-board-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     min-width: 0;
     overflow: visible;
     flex: none;
@@ -663,6 +663,12 @@
   .dispatch-search-box { min-width: 0; max-width: none; flex: 1 1 100%; }
   .dispatch-search-input { min-height: 44px; font-size: 16px; }
   .filter-chip { min-height: 44px; }
+}
+
+@media (max-width: 640px) {
+  .dispatch-filter-pills { flex: 1 1 100%; }
+  .dispatch-spacer { display: none; }
+  .dispatch-toolbar > .btn { min-height: 44px; }
 }
 
 

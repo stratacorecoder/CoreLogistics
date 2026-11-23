@@ -203,16 +203,19 @@ export async function openSignedInRole(
   await page.locator("#signin-username").fill(username);
   await page.locator("#signin-password").fill(password);
   await page.locator(".signin-submit").click();
-  // Driver intentionally hides .live-dot on compact viewports, so check DOM attachment rather than visibility.
   await page.locator(".live-dot.is-on").waitFor({ state: "attached", timeout: 10_000 });
   signedIn = true;
   return { context, page, errors };
 }
 
 export async function assertFitsViewport(page: Page, label: string) {
-  const fit = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  assert.ok(fit.scrollWidth <= fit.innerWidth, `${label}: horizontal overflow ${fit.scrollWidth} > ${fit.innerWidth}`);
+  const overflow = await page.evaluate(() => {
+    const shellParts = document.querySelectorAll(
+      ".topbar, .shell-main, .gate-desk-shell, .drv, .trip-sheet, .drv .panel-body, .page, .split, .three",
+    );
+    return [document.documentElement, ...shellParts]
+      .filter((element) => element.scrollWidth > element.clientWidth + 1)
+      .map((element) => `${element.className || element.tagName} (${element.scrollWidth} > ${element.clientWidth})`);
+  });
+  assert.deepEqual(overflow, [], `${label} has horizontal overflow`);
 }

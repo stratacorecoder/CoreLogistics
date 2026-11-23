@@ -171,7 +171,7 @@ button.on-site-truck-select {
   min-height: 0;
 }
 .gate-map-panel .panel-body {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -181,30 +181,24 @@ button.on-site-truck-select {
   flex: 1;
   min-height: 0;
   min-width: 0;
-  align-items: center;
-  justify-content: center;
   padding: 0;
-  overflow: hidden;
 }
 .gate-map-wrap .site-map-frame {
   margin: 0;
 }
 @media (max-width: 1100px) {
+  .gate-desk-shell {
+    overflow: auto;
+  }
   .gate-board {
-    grid-template-columns: 1fr;
-    overflow-x: hidden;
-    overflow-y: auto;
-    align-content: start;
+    flex: none;
+    overflow: visible;
   }
   .gate-map-panel {
-    height: clamp(280px, 48vh, 420px);
-    min-height: 280px;
+    height: auto;
   }
   .gate-map-wrap {
-    overflow: auto;
-    justify-content: safe center;
-    align-items: safe center;
-    padding: 6px;
+    min-height: clamp(220px, 45dvh, 420px);
   }
   .gate-rail {
     overflow: visible;
@@ -213,6 +207,18 @@ button.on-site-truck-select {
   .gate-board > .stack > .panel.gate-side-panel {
     flex: none;
   }
+}
+@media (min-width: 744px) and (max-width: 1100px) {
+  .gate-board { grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); }
+  .gate-yard-rail { grid-column: 1 / -1; }
+  .gate-segmented button,
+  .gate-mini-toggle button,
+  .on-site-truck-actions .btn {
+    min-height: 36px;
+  }
+}
+@media (max-width: 743px) {
+  .gate-board { grid-template-columns: minmax(0, 1fr); }
 }
 
 .gate-side-panel .panel-head {
@@ -723,11 +729,21 @@ button.on-site-truck-select {
   gap: 6px;
 }
 
-@media (max-width: 1100px) {
-  .gate-desk-shell {
-    overflow: auto;
-  }
+@media (max-width: 640px) {
+  .gate-desk-shell { padding: 8px; }
   .gate-kpi-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .gate-kpi-label { white-space: normal; }
+  .gate-side-panel .panel-title { flex: 1 1 100%; min-width: 0; }
+  .gate-side-panel .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gate-side-panel .tabs button {
+    min-width: 0;
+    padding: 4px;
+    gap: 3px;
+    font-size: 11.5px;
+    white-space: normal;
+  }
+  .gate-segmented { max-width: 100%; }
+  .gate-segmented button { min-height: 44px; white-space: normal; }
 }

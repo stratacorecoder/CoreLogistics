@@ -1,4 +1,4 @@
-import { ZONE_META, type LocationStatus, type PutawayTask, type ScanEntryMethod, type SiteBoard } from "@corelogistics/contracts";
+import { humanize, ZONE_META, type LocationStatus, type PutawayTask, type ScanEntryMethod, type SiteBoard } from "@corelogistics/contracts";
 import {
   api,
   classifyConfirmError,
@@ -13,9 +13,14 @@ import {
   SiteMap,
   useAction,
   useApi,
+  useFitMapCells,
+  useNow,
   type ConfirmFailure,
+  type MapLens,
 } from "@corelogistics/ui";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
+
+const SiteMap3D = lazy(() => import("@corelogistics/ui").then((m) => ({ default: m.SiteMap3D })));
 
 export function PutawayView({ siteId, canOverride = false }: { siteId: string; canOverride?: boolean }) {
   const tasks = useApi<PutawayTask[]>(`/warehouse/putaway${qs({ siteId, status: "open" })}`, {
@@ -35,7 +40,13 @@ export function PutawayView({ siteId, canOverride = false }: { siteId: string; c
   const [reason, setReason] = useState("");
   const [requestId, setRequestId] = useState(newConfirmRequestId);
   const [failure, setFailure] = useState<ConfirmFailure | null>(null);
+  const [lens, setLens] = useState<MapLens>("standard");
+  const [view3D, setView3D] = useState(false);
+  const now = useNow(30_000);
   const { busy, run } = useAction();
+
+  const layout = board.data?.layout;
+  const { ref: mapRef, cell } = useFitMapCells(layout?.cols ?? 0, layout?.rows ?? 0);
 
   const task = tasks.data?.find((t) => t.id === selectedId) ?? null;
   useEffect(() => {
@@ -106,18 +117,61 @@ export function PutawayView({ siteId, canOverride = false }: { siteId: string; c
         )}
       </Panel>
 
-      <Panel title="Floor map" actions={<MapLegend kinds={["sort_lane", "staging", "rack", "dock_door"]} />}>
+      <Panel
+        title="Floor map"
+        actions={
+          <div className="wh-map-toolbar">
+            <div className="segmented" role="tablist" aria-label="Floor map lens">
+              {(["standard", "heat", "flow"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={!view3D && lens === m ? "is-on" : ""}
+                  onClick={() => {
+                    setView3D(false);
+                    setLens(m);
+                  }}
+                >
+                  {humanize(m)}
+                </button>
+              ))}
+              <button type="button" className={view3D ? "is-on" : ""} onClick={() => setView3D((v) => !v)}>
+                3D
+              </button>
+            </div>
+            {!view3D ? <MapLegend kinds={["sort_lane", "staging", "rack", "dock_door"]} /> : null}
+          </div>
+        }
+      >
         <ErrorNote error={board.error} />
         {board.data ? (
-          <div className="map-wrap wh-map-wrap">
-            <SiteMap
-              layout={board.data.layout}
-              locations={board.data.locations}
-              highlight={highlight}
-              cellSize={30}
-              onCellClick={(cell, locs) => setRack(cell.kind === "rack" && locs.length ? locs : null)}
-            />
-          </div>
+          view3D ? (
+            <div className="map-wrap wh-map-wrap" style={{ position: "relative" }}>
+              <Suspense fallback={<Empty>Loading 3D Floor Twin…</Empty>}>
+                <SiteMap3D
+                  layout={board.data.layout}
+                  locations={board.data.locations}
+                  lens={lens}
+                  now={now}
+                  highlight={highlight}
+                  onCellClick={(c, locs) => setRack(c.kind === "rack" && locs.length ? locs : null)}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <div className="map-wrap wh-map-wrap" ref={mapRef}>
+              <SiteMap
+                layout={board.data.layout}
+                locations={board.data.locations}
+                lens={lens}
+                now={now}
+                highlight={highlight}
+                cellWidth={cell.w}
+                cellHeight={cell.h}
+                onCellClick={(cellItem, locs) => setRack(cellItem.kind === "rack" && locs.length ? locs : null)}
+              />
+            </div>
+          )
         ) : null}
       </Panel>
 

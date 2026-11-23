@@ -19,7 +19,7 @@ const AnalyticsView = lazy(() => loadAnalytics().then((m) => ({ default: m.Analy
 type View = "live" | "network" | "dispatch" | "fleet" | "designer" | "analytics";
 
 export default function App() {
-  const { user, ready, signIn, register, signOut } = useAuth("tower");
+  const { user, ready, needsSetup, signIn, register, setup, signOut } = useAuth("tower");
   const refs = useRefs(Boolean(user));
   const [view, setView] = useLocalState<View>("tower.view", "live");
   const [siteId, setSiteIdRaw] = useLocalState<string | null>("tower.site", null);
@@ -41,7 +41,7 @@ export default function App() {
   }, [user]);
 
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="tower" />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} onSetup={setup} needsSetup={needsSetup} defaultRole="tower" />;
 
   return (
     <Shell

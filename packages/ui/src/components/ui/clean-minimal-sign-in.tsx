@@ -150,7 +150,7 @@ export function SignIn2({
           <p className="signin-sub">Fleet, yard &amp; warehouse operations console</p>
         </div>
 
-        {onRegister ? (
+        {onRegister && defaultRole === "driver" ? (
           <div className="signin-mode-tabs" role="tablist" aria-label="Authentication mode">
             <button
               type="button"
@@ -173,7 +173,7 @@ export function SignIn2({
           </div>
         ) : null}
 
-        {mode === "register" && onRegister ? (
+        {mode === "register" && onRegister && defaultRole === "driver" ? (
           <form
             className="signin-form"
             onSubmit={(e) => {
@@ -229,9 +229,6 @@ export function SignIn2({
                       onChange={(e) => setRegRole(e.target.value as AppRoleId)}
                     >
                       <option value="driver">Driver</option>
-                      <option value="warehouse">Warehouse</option>
-                      <option value="gate">Gate / Yard</option>
-                      <option value="tower">Control Tower</option>
                     </select>
                     <ChevronDown aria-hidden />
                   </div>

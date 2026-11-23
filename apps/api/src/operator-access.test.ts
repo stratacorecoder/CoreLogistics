@@ -189,4 +189,77 @@ describe("Operator access", () => {
     });
     assert.equal(gate.statusCode, 403, gate.payload);
   });
+
+  it("blocks self-registration for privileged roles and scopes driver events and nudges", async () => {
+    for (const role of ["tower", "gate", "warehouse"] as const) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/auth/register",
+        payload: { username: `reg_${role}_${Date.now()}`, password: "secret123", name: "Test", role },
+      });
+      assert.equal(res.statusCode, 403, res.payload);
+    }
+
+    const driverReg = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: { username: `reg_driver_${Date.now()}`, password: "secret123", name: "New Driver", role: "driver" },
+    });
+    assert.equal(driverReg.statusCode, 200, driverReg.payload);
+    assert.equal(JSON.parse(driverReg.payload).user.role, "driver");
+
+    const crossEvents = await app.inject({
+      method: "GET",
+      url: `/events?driverId=${encodeURIComponent("drv_access_own")}`,
+      headers: { "x-session": otherToken },
+    });
+    assert.equal(crossEvents.statusCode, 403, crossEvents.payload);
+
+    const crossTripEvents = await app.inject({
+      method: "GET",
+      url: `/events?tripId=${encodeURIComponent(ownTripId)}`,
+      headers: { "x-session": otherToken },
+    });
+    assert.equal(crossTripEvents.statusCode, 403, crossTripEvents.payload);
+
+    const nudgeRes = await app.inject({
+      method: "POST",
+      url: "/ops/nudges",
+      headers: { "x-session": towerToken },
+      payload: { targetRole: "driver", driverId: "drv_access_own", message: "Private driver nudge" },
+    });
+    assert.equal(nudgeRes.statusCode, 200, nudgeRes.payload);
+
+    const crossNudgeQuery = await app.inject({
+      method: "GET",
+      url: `/ops/nudges?driverId=${encodeURIComponent("drv_access_own")}`,
+      headers: { "x-session": otherToken },
+    });
+    assert.equal(crossNudgeQuery.statusCode, 403, crossNudgeQuery.payload);
+
+    const warehouseNudgeQuery = await app.inject({
+      method: "GET",
+      url: "/ops/nudges?targetRole=warehouse",
+      headers: { "x-session": otherToken },
+    });
+    assert.equal(warehouseNudgeQuery.statusCode, 403, warehouseNudgeQuery.payload);
+
+    const otherNudges = await app.inject({
+      method: "GET",
+      url: "/ops/nudges",
+      headers: { "x-session": otherToken },
+    });
+    assert.equal(otherNudges.statusCode, 200, otherNudges.payload);
+    const list = JSON.parse(otherNudges.payload) as Array<{ driverId: string | null }>;
+    assert.equal(list.some((n) => n.driverId === "drv_access_own"), false);
+
+    const svgSig = `data:image/svg+xml;base64,${Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>").toString("base64")}`;
+    const svgReject = await app.inject({
+      method: "POST",
+      url: `/trips/${ownTripId}/complete`,
+      headers: { "x-session": driverToken },
+      payload: { signature: svgSig },
+    });
+    assert.equal(svgReject.statusCode, 400, svgReject.payload);
+  });
 });

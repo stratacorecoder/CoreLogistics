@@ -1,4 +1,4 @@
-import type { AppRoleId, RegisterInput } from "@corelogistics/contracts";
+import type { AppRoleId, RegisterInput, SetupInput } from "@corelogistics/contracts";
 import confetti from "canvas-confetti";
 import type { CreateTypes as ConfettiInstance, GlobalOptions as ConfettiGlobalOptions, Options as ConfettiOptions } from "canvas-confetti";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -337,9 +337,6 @@ const DefaultLogo = () => (
 
 const ROLE_OPTIONS: { value: AppRoleId; label: string }[] = [
   { value: "driver", label: "Driver" },
-  { value: "gate", label: "Yard Guard" },
-  { value: "warehouse", label: "Warehouse" },
-  { value: "tower", label: "Control Tower" },
 ];
 
 export interface AuthComponentProps {
@@ -347,6 +344,8 @@ export interface AuthComponentProps {
   brandName?: string;
   onSubmit?: (username: string, password: string) => Promise<void>;
   onRegister?: (input: RegisterInput) => Promise<void>;
+  onSetup?: (input: SetupInput) => Promise<void>;
+  needsSetup?: boolean;
   defaultRole?: AppRoleId;
 }
 
@@ -355,8 +354,12 @@ export const AuthComponent = ({
   brandName = "CoreLogistics",
   onSubmit,
   onRegister,
+  onSetup,
+  needsSetup = false,
   defaultRole = "driver",
 }: AuthComponentProps) => {
+  const isSetup = Boolean(needsSetup && onSetup);
+  const canSelfRegister = Boolean(!isSetup && onRegister && defaultRole === "driver");
   const [mode, setMode] = useState<"signin" | "register">("signin");
 
   // Sign-in state
@@ -432,7 +435,7 @@ export const AuthComponent = ({
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onRegister || isLoading) return;
+    if (isLoading || (!isSetup && !onRegister)) return;
     setErrorMessage(null);
 
     if (regName.trim().length < 2) {
@@ -443,8 +446,9 @@ export const AuthComponent = ({
       setErrorMessage("Operator ID must be 2–64 characters (letters, numbers, ., _, -).");
       return;
     }
-    if (regPassword.length < 6) {
-      setErrorMessage("Passcode must be at least 6 characters.");
+    const minPasswordLen = isSetup ? 8 : 6;
+    if (regPassword.length < minPasswordLen) {
+      setErrorMessage(`Passcode must be at least ${minPasswordLen} characters.`);
       return;
     }
     if (regPassword !== regConfirmPassword) {
@@ -454,20 +458,25 @@ export const AuthComponent = ({
 
     setIsLoading(true);
     try {
-      await onRegister({
-        name: regName.trim(),
-        username: regUsername.trim(),
-        role: regRole,
-        password: regPassword,
-        ...(regRole === "driver"
-          ? {
-              phone: regPhone.trim() || undefined,
-              licenseClass: regLicenseClass.trim() || undefined,
-              licenseExpiry: regLicenseExpiry.trim() || undefined,
-            }
-          : {}),
-      });
-      setSuccessMessage("Account created. Entering terminal...");
+      if (isSetup && onSetup) {
+        await onSetup({
+          name: regName.trim(),
+          username: regUsername.trim(),
+          password: regPassword,
+        });
+        setSuccessMessage("Control Tower admin created. Entering terminal...");
+      } else if (onRegister) {
+        await onRegister({
+          name: regName.trim(),
+          username: regUsername.trim(),
+          role: "driver",
+          password: regPassword,
+          phone: regPhone.trim() || undefined,
+          licenseClass: regLicenseClass.trim() || undefined,
+          licenseExpiry: regLicenseExpiry.trim() || undefined,
+        });
+        setSuccessMessage("Account created. Entering terminal...");
+      }
       confettiRef.current?.fire({
         particleCount: 70,
         spread: 65,
@@ -549,8 +558,20 @@ export const AuthComponent = ({
           }}
           className="rounded-3xl border border-border bg-card/85 backdrop-blur-2xl shadow-2xl p-6 sm:p-7 overflow-hidden"
         >
+          {isSetup ? (
+            <div className="mb-5 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3 text-xs text-foreground">
+              <div className="flex items-center gap-2 font-semibold">
+                <ShieldCheck className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                <span>First-Time Setup · Control Tower Admin</span>
+              </div>
+              <p className="mt-1 text-muted-foreground">
+                No accounts exist yet. Create the initial Control Tower administrator account to configure sites, fleet, and staff.
+              </p>
+            </div>
+          ) : null}
+
           {/* Mode Switcher with gliding spring pill */}
-          {onRegister && (
+          {canSelfRegister && (
             <div
               className="relative grid grid-cols-2 gap-1 rounded-full bg-secondary/70 p-1 mb-6 border border-border/60"
               role="tablist"
@@ -617,7 +638,7 @@ export const AuthComponent = ({
                     transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                     className="font-serif text-3xl sm:text-[34px] font-light tracking-tight text-foreground leading-tight"
                   >
-                    {mode === "signin" ? "Operator terminal" : "Join CoreLogistics"}
+                    {isSetup ? "Initial setup" : mode === "signin" ? "Operator terminal" : "Join CoreLogistics"}
                   </motion.h1>
                 </AnimatePresence>
               </div>
@@ -664,7 +685,7 @@ export const AuthComponent = ({
 
           {/* Form Body */}
           <AnimatePresence mode="wait" custom={direction} initial={false}>
-            {mode === "signin" ? (
+            {!isSetup && mode === "signin" ? (
               <motion.form
                 key="signin-form"
                 custom={direction}
@@ -850,37 +871,39 @@ export const AuthComponent = ({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label
-                    htmlFor="reg-role"
-                    className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
-                  >
-                    Station role
-                  </label>
-                  <select
-                    id="reg-role"
-                    value={regRole}
-                    onChange={(e) => setRegRole(e.target.value as AppRoleId)}
-                    className="w-full rounded-full border border-border bg-background/70 px-3.5 h-10 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    {ROLE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {!isSetup && (
+                  <>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="reg-role"
+                        className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
+                      >
+                        Station role
+                      </label>
+                      <select
+                        id="reg-role"
+                        value="driver"
+                        onChange={() => setRegRole("driver")}
+                        className="w-full rounded-full border border-border bg-background/70 px-3.5 h-10 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        {ROLE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                <AnimatePresence initial={false}>
-                  {regRole === "driver" && (
-                    <motion.div
-                      key="driver-extra-fields"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
+                    <AnimatePresence initial={false}>
+                      {regRole === "driver" && (
+                        <motion.div
+                          key="driver-extra-fields"
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden"
+                        >
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
                         <div className="space-y-1 sm:col-span-1">
                           <label
@@ -938,7 +961,9 @@ export const AuthComponent = ({
                       </div>
                     </motion.div>
                   )}
-                </AnimatePresence>
+                    </AnimatePresence>
+                  </>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -953,7 +978,7 @@ export const AuthComponent = ({
                         id="reg-password"
                         type={showRegPassword ? "text" : "password"}
                         autoComplete="new-password"
-                        placeholder="Min 6 chars"
+                        placeholder={isSetup ? "Min 8 chars" : "Min 6 chars"}
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
                         className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
@@ -1004,11 +1029,11 @@ export const AuthComponent = ({
                     {isLoading ? (
                       <>
                         <Loader className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        <span>Creating account...</span>
+                        <span>{isSetup ? "Setting up..." : "Creating account..."}</span>
                       </>
                     ) : (
                       <>
-                        <span>Create operator account</span>
+                        <span>{isSetup ? "Complete initial setup" : "Create driver account"}</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </>
                     )}

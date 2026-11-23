@@ -134,13 +134,26 @@ describe("CoreLogistics E2E Suite", () => {
     }
   });
 
-  it("renders key views without horizontal overflow on mobile (390x844)", async () => {
-    const mobile = { width: 390, height: 844 };
+  it("keeps key views and navigation usable on narrow and landscape phones", async () => {
+    const mobile = { width: 320, height: 568 };
 
     const ct = await openSignedInRole(cluster.browser, cluster.urls.tower, "ava", "planner", mobile);
     try {
       await ct.page.getByText("IN YARD", { exact: true }).waitFor({ timeout: 10_000 });
       await assertFitsViewport(ct.page, "Control Tower Live (mobile)");
+      const views = ct.page.getByRole("navigation", { name: "Main views" });
+      assert.ok(await views.evaluate((nav) => nav.scrollWidth <= nav.clientWidth), "All six views fit in the navigation");
+      await ct.page.getByRole("button", { name: "Network", exact: true }).click();
+      await ct.page.locator(".network-leaflet-host").waitFor();
+      const mapFits = await ct.page.locator(".network-map-stage").evaluate((map) => {
+        const panel = map.closest(".live-map-panel")!;
+        const mapBounds = map.getBoundingClientRect();
+        return mapBounds.height >= 200 && mapBounds.bottom <= panel.getBoundingClientRect().bottom;
+      });
+      assert.ok(mapFits, "Network map fits inside its panel");
+      await ct.page.setViewportSize({ width: 844, height: 390 });
+      await assertFitsViewport(ct.page, "Control Tower Network (landscape)");
+      await ct.page.setViewportSize(mobile);
       await ct.page.getByRole("button", { name: "Dispatch" }).click();
       await ct.page.getByRole("button", { name: "New trip" }).waitFor({ timeout: 10_000 });
       await assertFitsViewport(ct.page, "Control Tower Dispatch (mobile)");
@@ -170,13 +183,33 @@ describe("CoreLogistics E2E Suite", () => {
       await gt.context.close();
     }
 
-    const dr = await openSignedInRole(cluster.browser, cluster.urls.driver, "jose", "drive", mobile);
-    try {
-      await dr.page.getByText("Hi, Jose").waitFor({ timeout: 10_000 });
-      await assertFitsViewport(dr.page, "Driver (mobile)");
-      assert.deepEqual(dr.errors, []);
-    } finally {
-      await dr.context.close();
+    const driverViews = [
+      { name: "Jose", view: "Arrived at Central Distribution Center" },
+      { name: "Maria", view: "Arrived at Central Distribution Center" },
+      { name: "Ramon", view: "Proof of delivery (e-POD)" },
+      { name: "Liza", view: "Proof of delivery (e-POD)" },
+      { name: "Mark", view: "Confirm departure" },
+      { name: "Grace", view: /^(?:This trip is assigned to you and waiting for dispatch|Confirm departure$)/ },
+      { name: "Paolo", view: "Confirm departure" },
+      { name: "Nina", view: "No active trip" },
+    ];
+    for (const { name, view } of driverViews) {
+      const dr = await openSignedInRole(cluster.browser, cluster.urls.driver, name.toLowerCase(), "drive", mobile);
+      try {
+        await dr.page.getByText(`Hi, ${name}`, { exact: true }).waitFor();
+        await dr.page.getByText(view, { exact: true }).waitFor();
+        const report = dr.page.getByRole("button", { name: "Report a problem" });
+        if (await report.isVisible()) {
+          await report.click();
+          await dr.page.getByRole("button", { name: "Send to dispatch" }).waitFor();
+        }
+        await assertFitsViewport(dr.page, `${name}'s Driver dashboard (mobile)`);
+        await dr.page.setViewportSize({ width: 844, height: 390 });
+        await assertFitsViewport(dr.page, `${name}'s Driver dashboard (landscape)`);
+        assert.deepEqual(dr.errors, [], `${name}'s Driver dashboard loads without errors`);
+      } finally {
+        await dr.context.close();
+      }
     }
   });
 

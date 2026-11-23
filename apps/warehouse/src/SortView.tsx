@@ -27,9 +27,40 @@ export function SortView({ siteId, refs, onPutaway }: { siteId: string; refs: Re
     }
   };
 
+  const list = queue.data ?? [];
+  const crossDockCount = list.filter((h) => Boolean(h.destinationSiteId)).length;
+  const abCount = list.filter((h) => h.zone === "A" || h.zone === "B").length;
+  const chCount = list.filter((h) => h.zone === "C" || h.zone === "H").length;
+
   return (
     <div className="three" style={{ "--three-cols": "minmax(0, 1fr) minmax(0, 1fr) 380px" } as CSSProperties}>
       <div className="stack">
+        <div className="wh-kpi-strip wh-kpi-strip-2">
+          <div className="wh-kpi-item">
+            <span className="wh-kpi-label">Waiting to Sort</span>
+            <span className="wh-kpi-val">{list.length}</span>
+            <span className="wh-kpi-unit">handling units</span>
+          </div>
+          <div className="wh-kpi-item">
+            <span className="wh-kpi-label">Cross-Dock</span>
+            <span className="wh-kpi-val" style={crossDockCount > 0 ? { color: "var(--violet)" } : undefined}>
+              {crossDockCount}
+            </span>
+            <span className="wh-kpi-unit">direct outbound</span>
+          </div>
+          <div className="wh-kpi-item">
+            <span className="wh-kpi-label">Fast / Bulk (A/B)</span>
+            <span className="wh-kpi-val">{abCount}</span>
+            <span className="wh-kpi-unit">ambient lanes</span>
+          </div>
+          <div className="wh-kpi-item">
+            <span className="wh-kpi-label">Cold / Hazmat (C/H)</span>
+            <span className="wh-kpi-val" style={chCount > 0 ? { color: "var(--warn)" } : undefined}>
+              {chCount}
+            </span>
+            <span className="wh-kpi-unit">controlled lanes</span>
+          </div>
+        </div>
         <Panel title="Scan to sort">
           <form
             className="form"

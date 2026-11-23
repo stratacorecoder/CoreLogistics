@@ -32,7 +32,7 @@ import {
   type MapLens,
   type Refs,
 } from "@corelogistics/ui";
-import { BellRing, FileText, History, Pause, Play, RotateCcw } from "lucide-react";
+import { BellRing, Box, FileText, Flame, GitBranch, History, Layers, Pause, Play, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 const SiteMap3D = lazy(() => import("@corelogistics/ui").then((m) => ({ default: m.SiteMap3D })));
@@ -197,7 +197,7 @@ export function LiveView({
 
   return (
     <div className="three live-board">
-      <div className="stack" style={{ overflow: "auto" }}>
+      <div className="stack live-summary">
         <div className="live-kpi-grid">
           <div className="live-kpi-card">
             <div className="live-kpi-header">
@@ -319,32 +319,42 @@ export function LiveView({
           <div className="map-toolbar">
             {dvrActive ? <Pill value="DVR REPLAY" tone="warn" /> : null}
             <div className="segmented" role="group" aria-label="Map visualization lens">
-              {(["standard", "heat", "flow"] as const).map((mode) => (
+              {(
+                [
+                  { id: "standard", label: "Standard", Icon: Layers },
+                  { id: "heat", label: "Heat", Icon: Flame },
+                  { id: "flow", label: "Flow", Icon: GitBranch },
+                ] as const
+              ).map(({ id, label, Icon }) => (
                 <button
-                  key={mode}
+                  key={id}
                   type="button"
-                  className={lens === mode ? "is-on" : ""}
-                  onClick={() => setLens(mode)}
+                  aria-pressed={lens === id}
+                  className={lens === id ? "is-on" : ""}
+                  onClick={() => setLens(id)}
                 >
-                  {mode === "standard" ? "Standard" : mode === "heat" ? "Heat" : "Flow"}
+                  <Icon size={13} aria-hidden="true" />
+                  {label}
                 </button>
               ))}
             </div>
             <button
               type="button"
+              aria-pressed={isometric}
               className={`btn btn-sm ${isometric ? "btn-primary" : "btn-ghost"}`}
               onClick={() => setIsometric((v) => !v)}
               title="Toggle 3D warehouse & yard digital twin"
             >
-              3D Twin
+              <Box size={13} aria-hidden="true" /> 3D Twin
             </button>
             <button
               type="button"
+              aria-pressed={dvrActive}
               className={`btn btn-sm ${dvrActive ? "btn-primary" : "btn-ghost"}`}
               onClick={() => (dvrActive ? closeDvr() : openDvr())}
               title="Scrub and replay historical site activity"
             >
-              <History size={13} /> DVR Replay
+              <History size={13} aria-hidden="true" /> DVR Replay
             </button>
             <MapLegend />
           </div>

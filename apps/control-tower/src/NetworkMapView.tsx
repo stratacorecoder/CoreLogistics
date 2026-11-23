@@ -290,7 +290,7 @@ export function NetworkMapView({
   }, [activeTrips, flyToTrip, now, selectedSiteId, selectedTripId, siteById, sites, vehicles]);
 
   return (
-    <div className="three live-board" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(300px, 360px)" }}>
+    <div className="three live-board network-board">
       <Panel
         title="Network Corridor Map"
         className="grow live-map-panel"
