@@ -2,7 +2,7 @@ import type { AppRoleId, RegisterInput } from "@corelogistics/contracts";
 import confetti from "canvas-confetti";
 import type { CreateTypes as ConfettiInstance, GlobalOptions as ConfettiGlobalOptions, Options as ConfettiOptions } from "canvas-confetti";
 import { cva, type VariantProps } from "class-variance-authority";
-import { AnimatePresence, motion, type Transition, useInView, type Variants } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig, type Transition, useInView, type Variants } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
@@ -480,7 +480,36 @@ export const AuthComponent = ({
     }
   };
 
+  const direction = mode === "register" ? 1 : -1;
+
+  const formVariants: Variants = {
+    initial: (dir: number) => ({
+      opacity: 0,
+      x: dir * 22,
+      filter: "blur(5px)",
+    }),
+    animate: {
+      opacity: 1,
+      x: 0,
+      filter: "blur(0px)",
+      transition: {
+        duration: 0.32,
+        ease: [0.22, 1, 0.36, 1],
+      },
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: dir * -22,
+      filter: "blur(5px)",
+      transition: {
+        duration: 0.2,
+        ease: [0.4, 0, 1, 1],
+      },
+    }),
+  };
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="bg-background min-h-screen w-full relative overflow-y-auto overflow-x-hidden flex flex-col justify-between px-4 py-6 sm:px-6">
       {/* Confetti canvas */}
       <Confetti
@@ -509,15 +538,21 @@ export const AuthComponent = ({
       {/* Main Auth Container */}
       <div className="relative z-10 w-full max-w-[430px] mx-auto my-auto py-8">
         <motion.div
+          layout
           initial={{ opacity: 0, y: 14, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-3xl border border-border bg-card/85 backdrop-blur-2xl shadow-2xl p-6 sm:p-7"
+          transition={{
+            opacity: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+            y: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+            scale: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+            layout: { type: "spring", stiffness: 320, damping: 32 },
+          }}
+          className="rounded-3xl border border-border bg-card/85 backdrop-blur-2xl shadow-2xl p-6 sm:p-7 overflow-hidden"
         >
-          {/* Mode Switcher */}
+          {/* Mode Switcher with gliding spring pill */}
           {onRegister && (
             <div
-              className="grid grid-cols-2 gap-1 rounded-full bg-secondary/70 p-1 mb-6 border border-border/60"
+              className="relative grid grid-cols-2 gap-1 rounded-full bg-secondary/70 p-1 mb-6 border border-border/60"
               role="tablist"
               aria-label="Authentication mode"
             >
@@ -527,13 +562,21 @@ export const AuthComponent = ({
                 aria-selected={mode === "signin"}
                 onClick={() => switchMode("signin")}
                 className={cn(
-                  "rounded-full py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "relative z-10 rounded-full py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                   mode === "signin"
-                    ? "bg-background text-foreground shadow-sm"
+                    ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                Sign in
+                {mode === "signin" && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-background shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">Sign in</span>
               </button>
               <button
                 type="button"
@@ -541,14 +584,22 @@ export const AuthComponent = ({
                 aria-selected={mode === "register"}
                 onClick={() => switchMode("register")}
                 className={cn(
-                  "rounded-full py-1.5 text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5",
+                  "relative z-10 rounded-full py-1.5 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5",
                   mode === "register"
-                    ? "bg-background text-foreground shadow-sm"
+                    ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                Create account
+                {mode === "register" && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-background shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <UserPlus className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">Create account</span>
               </button>
             </div>
           )}
@@ -556,9 +607,20 @@ export const AuthComponent = ({
           {/* Header */}
           <BlurFade delay={0.05} inView={false}>
             <div className="text-center mb-6">
-              <h1 className="font-serif text-3xl sm:text-[34px] font-light tracking-tight text-foreground leading-tight">
-                {mode === "signin" ? "Operator terminal" : "Join CoreLogistics"}
-              </h1>
+              <div className="relative min-h-[38px] sm:min-h-[42px] flex items-center justify-center overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.h1
+                    key={mode}
+                    initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="font-serif text-3xl sm:text-[34px] font-light tracking-tight text-foreground leading-tight"
+                  >
+                    {mode === "signin" ? "Operator terminal" : "Join CoreLogistics"}
+                  </motion.h1>
+                </AnimatePresence>
+              </div>
               <div className="mt-1.5 text-xs sm:text-sm text-muted-foreground flex items-center justify-center gap-1.5">
                 <span>Live</span>
                 <TextLoop interval={2.8} className="font-medium text-foreground">
@@ -601,14 +663,15 @@ export const AuthComponent = ({
           </AnimatePresence>
 
           {/* Form Body */}
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" custom={direction} initial={false}>
             {mode === "signin" ? (
               <motion.form
                 key="signin-form"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.22 }}
+                custom={direction}
+                variants={formVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
                 onSubmit={handleSignInSubmit}
                 className="space-y-4"
               >
@@ -739,10 +802,11 @@ export const AuthComponent = ({
             ) : (
               <motion.form
                 key="register-form"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.22 }}
+                custom={direction}
+                variants={formVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
                 onSubmit={handleRegisterSubmit}
                 className="space-y-3"
               >
@@ -807,63 +871,74 @@ export const AuthComponent = ({
                   </select>
                 </div>
 
-                {regRole === "driver" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
-                    <div className="space-y-1 sm:col-span-1">
-                      <label
-                        htmlFor="reg-license"
-                        className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
-                      >
-                        License
-                      </label>
-                      <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
-                        <input
-                          id="reg-license"
-                          type="text"
-                          placeholder="CE"
-                          value={regLicenseClass}
-                          onChange={(e) => setRegLicenseClass(e.target.value)}
-                          className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
-                        />
+                <AnimatePresence initial={false}>
+                  {regRole === "driver" && (
+                    <motion.div
+                      key="driver-extra-fields"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
+                        <div className="space-y-1 sm:col-span-1">
+                          <label
+                            htmlFor="reg-license"
+                            className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
+                          >
+                            License
+                          </label>
+                          <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
+                            <input
+                              id="reg-license"
+                              type="text"
+                              placeholder="CE"
+                              value={regLicenseClass}
+                              onChange={(e) => setRegLicenseClass(e.target.value)}
+                              className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1 sm:col-span-2">
+                          <label
+                            htmlFor="reg-phone"
+                            className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
+                          >
+                            Phone (optional)
+                          </label>
+                          <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
+                            <input
+                              id="reg-phone"
+                              type="tel"
+                              placeholder="+63 917 000 0000"
+                              value={regPhone}
+                              onChange={(e) => setRegPhone(e.target.value)}
+                              className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1 sm:col-span-3">
+                          <label
+                            htmlFor="reg-expiry"
+                            className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
+                          >
+                            License expiry (optional)
+                          </label>
+                          <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
+                            <input
+                              id="reg-expiry"
+                              type="date"
+                              value={regLicenseExpiry}
+                              onChange={(e) => setRegLicenseExpiry(e.target.value)}
+                              className="w-full bg-transparent text-xs text-foreground focus:outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div className="space-y-1 sm:col-span-2">
-                      <label
-                        htmlFor="reg-phone"
-                        className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
-                      >
-                        Phone (optional)
-                      </label>
-                      <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
-                        <input
-                          id="reg-phone"
-                          type="tel"
-                          placeholder="+63 917 000 0000"
-                          value={regPhone}
-                          onChange={(e) => setRegPhone(e.target.value)}
-                          className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1 sm:col-span-3">
-                      <label
-                        htmlFor="reg-expiry"
-                        className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-2"
-                      >
-                        License expiry (optional)
-                      </label>
-                      <div className="glass-input-wrap rounded-full flex items-center px-3 h-9">
-                        <input
-                          id="reg-expiry"
-                          type="date"
-                          value={regLicenseExpiry}
-                          onChange={(e) => setRegLicenseExpiry(e.target.value)}
-                          className="w-full bg-transparent text-xs text-foreground focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -950,6 +1025,7 @@ export const AuthComponent = ({
         CoreLogistics Fleet, Yard &amp; Warehouse Operations
       </div>
     </div>
+    </MotionConfig>
   );
 };
 
