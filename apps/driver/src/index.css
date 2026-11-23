@@ -674,103 +674,288 @@
   opacity: 0.92;
 }
 
-/* In-App Turn-by-Turn Navigation ---------------------------------------- */
-.drv-nav-banner {
-  background: var(--drv-hero-bg);
-  color: var(--drv-hero-ink);
-  border-radius: 14px;
-  padding: 12px 14px;
+/* Google Maps-Style Navigation Flow --------------------------------------- */
+.drv-gmaps-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--drv-bg);
+  position: relative;
+  min-height: 0;
+}
+
+.drv-gmaps-preview-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  background: var(--drv-card);
+  border-bottom: 1px solid var(--drv-border);
+  z-index: 20;
 }
 
-.drv-nav-banner-main {
+.drv-gmaps-route-pill {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
+  padding: 8px 14px;
+  border-radius: var(--drv-radius-control);
+  background: var(--drv-bg);
+  border: 1px solid var(--drv-border);
 }
 
-.drv-nav-turn-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--drv-primary);
+.drv-gmaps-route-text {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--drv-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drv-gmaps-turn-wrap {
+  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+  background: var(--drv-bg);
+  z-index: 20;
+}
+
+.drv-gmaps-turn-card {
+  background: #15803D;
   color: #FFFFFF;
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.drv-gmaps-turn-wrap:has(.drv-gmaps-then-bar) .drv-gmaps-turn-card {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.drv-gmaps-turn-icon {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
+  color: #FFFFFF;
 }
 
-.drv-nav-banner-copy {
+.drv-gmaps-turn-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.drv-nav-instruction {
-  font-size: 15px;
+.drv-gmaps-turn-dist {
+  font-size: 24px;
   font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-gmaps-turn-street {
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1.25;
   color: #FFFFFF;
 }
 
-.drv-nav-meta {
-  font-size: 12.5px;
-  color: var(--drv-hero-sub);
-  font-variant-numeric: tabular-nums;
-}
-
-.drv-nav-step-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.drv-nav-step-btn {
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
-  border: 1px solid #334155;
-  background: var(--drv-hero-chip);
+.drv-gmaps-then-bar {
+  background: #166534;
   color: #FFFFFF;
-  font-family: var(--drv-font);
-  font-size: 12.5px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
   font-weight: 600;
-  cursor: pointer;
 }
 
-.drv-nav-step-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.drv-gmaps-then-label {
+  opacity: 0.85;
+  font-weight: 500;
 }
 
-.drv-nav-step-count {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--drv-hero-sub);
-  font-variant-numeric: tabular-nums;
+.drv-gmaps-then-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.drv-nav-screen-body {
+.drv-gmaps-map {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.drv-gmaps-map .drv-map-stage {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+}
+
+.drv-gmaps-sheet {
+  flex-shrink: 0;
+  background: var(--drv-card);
+  border-top: 1px solid var(--drv-border);
+  padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+  z-index: 20;
+}
+
+.drv-gmaps-sheet-inner {
+  max-width: 1024px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  flex: 1;
-  min-height: 0;
 }
 
-.drv-nav-screen-map {
+.drv-gmaps-eta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.drv-gmaps-eta-time {
+  font-size: 22px;
+  font-weight: 700;
+  color: #15803D;
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-gmaps-eta-dist {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--drv-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-gmaps-preview-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--drv-muted);
+}
+
+.drv-gmaps-preview-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.drv-gmaps-start-btn {
+  flex: 2;
+  min-height: 56px;
+}
+
+.drv-gmaps-steps-btn {
   flex: 1;
-  min-height: 320px;
+  min-height: 56px;
+}
+
+.drv-gmaps-active-bar {
+  max-width: 1024px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drv-gmaps-active-eta {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.drv-gmaps-active-min {
+  font-size: 21px;
+  font-weight: 700;
+  color: #15803D;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-gmaps-active-sub {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--drv-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-gmaps-active-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drv-gmaps-exit-btn {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: var(--drv-radius-chip);
+  border: 0;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--drv-font);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drv-gmaps-exit-btn:hover {
+  background: #B91C1C;
+}
+
+.drv-gmaps-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+
+.drv-gmaps-step-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--drv-border);
+  background: var(--drv-bg);
+  font-size: 14px;
+}
+
+.drv-gmaps-step-item.is-current {
+  background: var(--drv-success-bg);
+  border-color: var(--drv-success-dot);
+  font-weight: 700;
+}
+
+.drv-gmaps-step-icon {
+  color: var(--drv-ink);
+  display: grid;
+  place-items: center;
+}
+
+.drv-gmaps-step-text {
+  color: var(--drv-ink);
+}
+
+.drv-gmaps-step-dist {
+  color: var(--drv-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Buttons & Bottom Action Bar -------------------------------------------- */

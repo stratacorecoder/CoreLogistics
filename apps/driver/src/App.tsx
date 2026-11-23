@@ -26,7 +26,8 @@ import {
   type Refs,
 } from "@corelogistics/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DriverRouteMap, DriverRoutePanel, TurnByTurnBanner, useRoadRoute, useRouteMetrics, type RoadRoute, type RouteMetrics } from "./DriverRoutePanel";
+import { DriverNavigation } from "./DriverNavigation";
+import { DriverRouteMap, DriverRoutePanel, useRoadRoute, useRouteMetrics, type RouteMetrics } from "./DriverRoutePanel";
 
 const rank = (t: Trip) => ({ in_transit: 0, arrived: 1, dispatched: 2, planned: 3 })[t.status as "planned"] ?? 9;
 
@@ -1113,106 +1114,6 @@ function IssueModal({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   );
 }
 
-function PhoneNavigationScreen({
-  trip,
-  later,
-  metrics,
-  refs,
-  now,
-  livePos,
-  roadRoute,
-  primaryAction,
-  onClose,
-}: {
-  trip: Trip;
-  later: Trip[];
-  metrics: RouteMetrics;
-  refs: Refs;
-  now: number;
-  livePos: [number, number] | null;
-  roadRoute: RoadRoute;
-  primaryAction: { label: string; disabled: boolean; onClick: () => void };
-  onClose: () => void;
-}) {
-  const destName = metrics.nextStopSite?.name ?? refs.siteName(trip.destinationSiteId);
-
-  return (
-    <>
-      <main className="drv-scroll" style={{ display: "flex", flexDirection: "column" }}>
-        <div className="drv-container" style={{ flex: 1, minHeight: 0 }}>
-          <header className="drv-epod-head">
-            <button type="button" className="drv-back-btn" onClick={onClose} aria-label="Back to active trip">
-              <ChevronLeftIcon />
-            </button>
-            <div>
-              <h1 className="drv-epod-title">Navigation</h1>
-              <p className="drv-epod-sub">
-                {trip.code} · {destName}
-              </p>
-            </div>
-          </header>
-
-          <div className="drv-nav-screen-body">
-            <TurnByTurnBanner
-              roadRoute={roadRoute}
-              destinationName={destName}
-              fallbackDistanceKm={metrics.routeDistanceKm}
-            />
-            <div className="drv-nav-screen-map">
-              <DriverRouteMap
-                trip={trip}
-                later={later}
-                metrics={metrics}
-                refs={refs}
-                now={now}
-                navigating
-                livePos={livePos}
-                roadCoords={roadRoute.coords}
-              />
-            </div>
-          </div>
-        </div>
-      </main>
-
-      <footer className="drv-bottom-bar">
-        <div className="drv-bottom-inner">
-          <div className="drv-bottom-mobile-stack">
-            <button
-              type="button"
-              className="drv-btn drv-btn-primary drv-btn-block"
-              disabled={primaryAction.disabled}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </button>
-            <button
-              type="button"
-              className="drv-btn drv-report-link-btn"
-              style={{ marginTop: 6 }}
-              onClick={onClose}
-            >
-              End navigation
-            </button>
-          </div>
-          <div className="drv-bottom-tablet-row">
-            <button
-              type="button"
-              className="drv-btn drv-btn-primary"
-              disabled={primaryAction.disabled}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </button>
-            <button type="button" className="drv-btn drv-btn-secondary" onClick={onClose}>
-              End navigation
-            </button>
-          </div>
-        </div>
-      </footer>
-    </>
-  );
-}
-
 function ActiveTripWorkspace({
   driver,
   trip,
@@ -1243,10 +1144,9 @@ function ActiveTripWorkspace({
   const waybill = useApi<Waybill>(`/trips/${trip.id}/waybill`, { live: false });
   const metrics = useRouteMetrics(trip, driver, refs, now);
   const [reporting, setReporting] = useState(false);
-  const [tabletNavigating, setTabletNavigating] = useState(false);
   const [livePos, setLivePos] = useState<[number, number] | null>(null);
 
-  const isNavigating = screen === "nav" || tabletNavigating;
+  const isNavigating = screen === "nav";
 
   useEffect(() => {
     if (!isNavigating || typeof navigator === "undefined" || !navigator.geolocation) return;
@@ -1335,19 +1235,16 @@ function ActiveTripWorkspace({
           }}
         />
       ) : screen === "nav" ? (
-        <PhoneNavigationScreen
+        <DriverNavigation
           trip={trip}
           later={later}
           metrics={metrics}
           refs={refs}
           now={now}
           livePos={livePos}
+          navOrigin={navOrigin}
           roadRoute={roadRoute}
-          primaryAction={primaryAction}
-          onClose={() => {
-            setTabletNavigating(false);
-            onChangeScreen("trip");
-          }}
+          onExit={() => onChangeScreen("trip")}
         />
       ) : (
         <>
@@ -1380,10 +1277,7 @@ function ActiveTripWorkspace({
                     metrics={metrics}
                     refs={refs}
                     now={now}
-                    navigating={tabletNavigating}
-                    livePos={livePos}
-                    roadRoute={roadRoute}
-                    onToggleNavigate={() => setTabletNavigating((v) => !v)}
+                    onStartNavigate={() => onChangeScreen("nav")}
                   />
                   <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
                 </div>
