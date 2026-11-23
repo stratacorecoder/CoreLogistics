@@ -1,5 +1,5 @@
 import type { CopilotLink } from "@corelogistics/contracts";
-import { ActorBadge, CopilotBadge, CopilotDrawer, DeskNotice, LoginPage, SitePicker, Shell, useAuth, useLocalState, useRefs } from "@corelogistics/ui";
+import { ActorBadge, CopilotBadge, CopilotDrawer, LoginPage, SitePicker, Shell, useAuth, useLocalState, useRefs } from "@corelogistics/ui";
 import { BarChart3, CalendarClock, Globe, LayoutGrid, Radio, Truck } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { LiveView } from "./LiveView";
@@ -19,7 +19,7 @@ const AnalyticsView = lazy(() => loadAnalytics().then((m) => ({ default: m.Analy
 type View = "live" | "network" | "dispatch" | "fleet" | "designer" | "analytics";
 
 export default function App() {
-  const { user, ready, signIn, signOut } = useAuth("tower");
+  const { user, ready, signIn, register, signOut } = useAuth("tower");
   const refs = useRefs(Boolean(user));
   const [view, setView] = useLocalState<View>("tower.view", "live");
   const [siteId, setSiteIdRaw] = useLocalState<string | null>("tower.site", null);
@@ -41,10 +41,9 @@ export default function App() {
   }, [user]);
 
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="tower" />;
 
   return (
-    <>
     <Shell
       mark="CT"
       title="CoreLogistics"
@@ -131,7 +130,5 @@ export default function App() {
         />
       ) : null}
     </Shell>
-    <DeskNotice desk="tower" />
-    </>
   );
 }

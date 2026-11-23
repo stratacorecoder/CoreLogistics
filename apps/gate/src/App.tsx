@@ -15,7 +15,6 @@ import {
 import {
   ActorBadge,
   api,
-  DeskNotice,
   Empty,
   ErrorNote,
   Field,
@@ -85,31 +84,28 @@ function visitPriorityScore(v: GateVisit): number {
 }
 
 export default function App() {
-  const { user, ready, signIn, signOut } = useAuth("gate");
+  const { user, ready, signIn, register, signOut } = useAuth("gate");
   const refs = useRefs(Boolean(user));
   const [siteId, setSiteIdRaw] = useLocalState<string | null>("gate.site", null);
   const setSiteId = useCallback((id: string) => setSiteIdRaw(id), [setSiteIdRaw]);
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="gate" />;
 
   return (
-    <>
-      <Shell
-        mark="GT"
-        title="CoreLogistics"
-        role="Gate & Yard"
-        onSwitchRole={() => void signOut()}
-        right={
-          <>
-            <SitePicker sites={refs.sites} value={siteId} onChange={setSiteId} />
-            <ActorBadge placeholder="Guard name" />
-          </>
-        }
-      >
-        {siteId ? <GateDesk key={siteId} siteId={siteId} refs={refs} /> : null}
-      </Shell>
-      <DeskNotice desk="gate" />
-    </>
+    <Shell
+      mark="GT"
+      title="CoreLogistics"
+      role="Gate & Yard"
+      onSwitchRole={() => void signOut()}
+      right={
+        <>
+          <SitePicker sites={refs.sites} value={siteId} onChange={setSiteId} />
+          <ActorBadge placeholder="Guard name" />
+        </>
+      }
+    >
+      {siteId ? <GateDesk key={siteId} siteId={siteId} refs={refs} /> : null}
+    </Shell>
   );
 }
 
@@ -636,7 +632,7 @@ function GateDesk({ siteId, refs }: { siteId: string; refs: Refs }) {
           ) : null}
         </Panel>
 
-        <div className="stack gate-rail">
+        <div className="stack gate-rail gate-yard-rail">
           {selected && board.data ? (
             <VisitPanel
               visit={selected}
