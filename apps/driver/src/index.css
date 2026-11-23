@@ -847,7 +847,7 @@
 .drv-input {
   width: 100%;
   min-height: 52px;
-  padding: 12px 14px;
+  padding: 12px;
   border-radius: var(--drv-radius-control);
   border: 1px solid var(--drv-input-border);
   background: var(--drv-card);
@@ -858,6 +858,7 @@
 
 .drv-input::placeholder {
   color: var(--drv-placeholder);
+  font-size: 14.5px;
 }
 
 .drv-input:focus {
@@ -868,7 +869,7 @@
 
 .drv-notes-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: stretch;
 }
 
@@ -879,7 +880,7 @@
 
 .drv-scan-btn {
   min-height: 52px;
-  padding: 0 18px;
+  padding: 0 14px;
   border-radius: var(--drv-radius-control);
   border: 1px solid var(--drv-input-border);
   background: var(--drv-card);
@@ -890,7 +891,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1222,6 +1223,12 @@
   color: var(--drv-ink) !important;
 }
 
+.drv-shell .toasts {
+  top: max(14px, env(safe-area-inset-top));
+  bottom: auto;
+  right: 16px;
+}
+
 .toast {
   background: var(--drv-card) !important;
   border: 1px solid var(--drv-input-border) !important;
@@ -1268,7 +1275,7 @@
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     gap: 16px;
     align-items: stretch;
-    min-height: max(480px, calc(100dvh - 196px));
+    min-height: max(480px, calc(100dvh - 178px));
   }
 
   .drv-col-left {
