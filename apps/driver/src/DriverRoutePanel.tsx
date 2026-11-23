@@ -160,7 +160,8 @@ export function DriverRouteMap({
 
   const fitRoute = useCallback(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const host = mapHostRef.current;
+    if (!map || !host || host.clientWidth === 0 || host.clientHeight === 0) return;
     if (routeSites.length >= 2) {
       map.fitBounds(L.latLngBounds(routeSites.map((s) => [s.lat, s.lng] as [number, number])), {
         padding: [54, 54],
@@ -180,6 +181,9 @@ export function DriverRouteMap({
     }
   }, [routeSites, sites]);
 
+  const fitRouteRef = useRef(fitRoute);
+  fitRouteRef.current = fitRoute;
+
   useEffect(() => {
     const host = mapHostRef.current;
     if (!host || mapRef.current) return;
@@ -197,8 +201,16 @@ export function DriverRouteMap({
     mapRef.current = map;
     layerRef.current = group;
 
-    const ro = new ResizeObserver(() => {
+    let wasZero = host.clientWidth === 0 || host.clientHeight === 0;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
       map.invalidateSize();
+      if (rect && rect.width > 0 && rect.height > 0 && wasZero) {
+        wasZero = false;
+        fitRouteRef.current();
+      } else if (rect && (rect.width === 0 || rect.height === 0)) {
+        wasZero = true;
+      }
     });
     ro.observe(host);
 

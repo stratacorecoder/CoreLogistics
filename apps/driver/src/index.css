@@ -906,8 +906,13 @@
   color: var(--drv-muted);
 }
 
-.drv-photo-btn {
-  width: 100%;
+.drv-photo-field .row {
+  display: flex;
+  gap: 10px;
+}
+
+.drv-photo-field .btn {
+  flex: 1;
   min-height: 52px;
   padding: 12px 16px;
   border-radius: var(--drv-radius-control);
@@ -921,26 +926,18 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  cursor: pointer;
+  box-shadow: none;
 }
 
-.drv-photo-btn:hover {
+.drv-photo-field .btn:hover:not(:disabled) {
   background: var(--drv-bg);
 }
 
-.drv-photo-preview-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.drv-photo-thumb {
-  width: 140px;
-  height: 88px;
-  object-fit: cover;
-  border-radius: 12px;
-  border: 1px solid var(--drv-input-border);
+.drv-photo-field img {
+  max-width: 180px !important;
+  max-height: 100px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--drv-input-border) !important;
 }
 
 .drv-epod-sig-col {
@@ -1271,7 +1268,7 @@
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     gap: 16px;
     align-items: stretch;
-    flex: 1;
+    min-height: max(480px, calc(100dvh - 196px));
   }
 
   .drv-col-left {
@@ -1312,7 +1309,8 @@
 
   /* Screen 2 Tablet Two-Column */
   .drv-epod-container {
-    min-height: 100%;
+    height: 100%;
+    min-height: max(460px, calc(100dvh - 126px));
   }
 
   .drv-epod-grid {
@@ -1320,9 +1318,11 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 24px;
     align-items: stretch;
+    flex: 1;
   }
 
   .drv-sig-box {
+    flex: 1;
     min-height: 360px;
   }
 

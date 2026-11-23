@@ -1,13 +1,18 @@
-import { formatDuration, humanize, type Driver, type EventRecord, type Trip, type Waybill } from "@corelogistics/contracts";
+import { formatDuration, formatKg, humanize, ISSUE_KINDS, type Driver, type EventRecord, type IssueKind, type Trip, type Waybill } from "@corelogistics/contracts";
 import {
   api,
   buildTripJourney,
+  CameraScanner,
   Empty,
   ErrorNote,
+  EventFeed,
+  fmtDateTime,
   fmtTime,
   fromNow,
   LoginPage,
   NudgeBanner,
+  PhotoProofPicker,
+  Pill,
   qs,
   setActor,
   Toasts,
@@ -20,8 +25,8 @@ import {
   WaybillModal,
   type Refs,
 } from "@corelogistics/ui";
-import { useEffect, useState } from "react";
-import { DriverRoutePanel, useRouteMetrics, type RouteMetrics } from "./DriverRoutePanel";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DriverRouteMap, DriverRoutePanel, useRouteMetrics, type RouteMetrics } from "./DriverRoutePanel";
 
 const rank = (t: Trip) => ({ in_transit: 0, arrived: 1, dispatched: 2, planned: 3 })[t.status as "planned"] ?? 9;
 
@@ -106,6 +111,43 @@ function ReportIcon() {
       <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
       <line x1="12" y1="9" x2="12" y2="13" />
       <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="drv-details-chevron" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function ScanFrameIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <line x1="7" y1="12" x2="17" y2="12" />
+    </svg>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
     </svg>
   );
 }
@@ -226,6 +268,27 @@ function DriverHome({ driver, refs, onSignOut }: { driver: Driver; refs: Refs; o
               <h1 className="drv-section-title">No active trip</h1>
               <Empty>Nothing assigned right now. Dispatch will send your next run here.</Empty>
             </section>
+            {done.data?.length ? (
+              <details className="drv-details">
+                <summary>
+                  <span>Earlier trips ({done.data.length})</span>
+                  <ChevronDownIcon />
+                </summary>
+                <div className="drv-details-body">
+                  {done.data.map((t) => (
+                    <div key={t.id} className="drv-trip-list-item">
+                      <div className="row-between">
+                        <strong className="drv-num">{t.code}</strong>
+                        <span className="drv-sub drv-num">{fmtDateTime(t.completedAt)}</span>
+                      </div>
+                      <span className="drv-sub">
+                        {refs.siteCode(t.originSiteId)} → {refs.siteCode(t.destinationSiteId)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : null}
             <div className="drv-session-bar">
               <span className="drv-sub">Signed in as {driver.name}</span>
               <button type="button" className="drv-signout-btn" onClick={onSignOut}>
@@ -448,6 +511,545 @@ function RigSummaryCard({
   );
 }
 
+function SignaturePad({ onSign, onClear }: { onSign: (dataUrl: string) => void; onClear: () => void }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const strokesRef = useRef<Array<Array<{ nx: number; ny: number }>>>([]);
+  const drawingRef = useRef(false);
+  const [hasStroke, setHasStroke] = useState(false);
+
+  const redraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const box = boxRef.current;
+    if (!canvas || !box) return;
+    const rect = box.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const targetW = Math.round(rect.width * dpr);
+    const targetH = Math.round(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 2.5 * dpr;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#0F172A";
+    for (const stroke of strokesRef.current) {
+      if (stroke.length === 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(stroke[0]!.nx * canvas.width, stroke[0]!.ny * canvas.height);
+      for (let i = 1; i < stroke.length; i++) {
+        ctx.lineTo(stroke[i]!.nx * canvas.width, stroke[i]!.ny * canvas.height);
+      }
+      ctx.stroke();
+    }
+  }, []);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    redraw();
+    const ro = new ResizeObserver(() => redraw());
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [redraw]);
+
+  const normalizedPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const nx = rect.width ? Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) : 0;
+    const ny = rect.height ? Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) : 0;
+    return { nx, ny };
+  };
+
+  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture?.(e.pointerId);
+    const pt = normalizedPoint(e);
+    strokesRef.current.push([pt, pt]);
+    drawingRef.current = true;
+    setHasStroke(true);
+    redraw();
+  };
+
+  const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const currentStroke = strokesRef.current[strokesRef.current.length - 1];
+    if (!currentStroke) return;
+    currentStroke.push(normalizedPoint(e));
+    redraw();
+  };
+
+  const stopDraw = () => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+    const canvas = canvasRef.current;
+    if (canvas && strokesRef.current.length > 0) {
+      onSign(canvas.toDataURL("image/png"));
+    }
+  };
+
+  const clear = () => {
+    strokesRef.current = [];
+    drawingRef.current = false;
+    setHasStroke(false);
+    redraw();
+    onClear();
+  };
+
+  return (
+    <div className="drv-epod-sig-col">
+      <div className="drv-sig-head">
+        <label htmlFor="epod-signature-canvas" className="drv-label">
+          Recipient signature (e-POD)
+        </label>
+        <button type="button" className="drv-clear-btn" onClick={clear}>
+          Clear
+        </button>
+      </div>
+      <div ref={boxRef} className="drv-sig-box">
+        {!hasStroke ? (
+          <div className="drv-sig-placeholder" aria-hidden="true">
+            <PencilIcon />
+            <span>Sign here</span>
+          </div>
+        ) : null}
+        <canvas
+          id="epod-signature-canvas"
+          ref={canvasRef}
+          className="drv-sig-canvas"
+          aria-label="Recipient signature pad"
+          onPointerDown={startDraw}
+          onPointerMove={draw}
+          onPointerUp={stopDraw}
+          onPointerCancel={stopDraw}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDeliveryScreen({
+  trip,
+  refs,
+  busy,
+  onBack,
+  onSubmit,
+  onReport,
+}: {
+  trip: Trip;
+  refs: Refs;
+  busy: boolean;
+  onBack: () => void;
+  onSubmit: (payload: { recipient?: string; notes?: string; signature?: string; proofPhoto?: string }) => void;
+  onReport: () => void;
+}) {
+  const [recipient, setRecipient] = useState("");
+  const [podNotes, setPodNotes] = useState("");
+  const [signature, setSignature] = useState("");
+  const [podPhoto, setPodPhoto] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+
+  const destName = refs.siteName(trip.destinationSiteId);
+  const submit = () =>
+    onSubmit({
+      recipient: recipient || undefined,
+      notes: podNotes || undefined,
+      signature: signature || undefined,
+      proofPhoto: podPhoto || undefined,
+    });
+
+  return (
+    <>
+      <main className="drv-scroll">
+        <div className="drv-container drv-epod-container">
+          <header className="drv-epod-head">
+            <button type="button" className="drv-back-btn" onClick={onBack} aria-label="Back to active trip">
+              <ChevronLeftIcon />
+            </button>
+            <div>
+              <h1 className="drv-epod-title">Confirm delivery</h1>
+              <p className="drv-epod-sub">
+                {trip.code} · {destName}
+                {trip.actualArrival ? <span className="drv-epod-sub-time"> · Arrived {fmtTime(trip.actualArrival)}</span> : null}
+              </p>
+            </div>
+          </header>
+
+          <div className="drv-epod-grid">
+            <div className="drv-epod-fields">
+              <div className="drv-field">
+                <label htmlFor="epod-recipient" className="drv-label">
+                  Received by
+                </label>
+                <input
+                  id="epod-recipient"
+                  type="text"
+                  className="drv-input"
+                  placeholder="e.g. John Doe, Receiving Lead"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                />
+              </div>
+
+              <div className="drv-field">
+                <label htmlFor="epod-notes" className="drv-label">
+                  Delivery notes
+                </label>
+                <div className="drv-notes-row">
+                  <input
+                    id="epod-notes"
+                    type="text"
+                    className="drv-input"
+                    placeholder="Gate #, dock notes, conditions..."
+                    value={podNotes}
+                    onChange={(e) => setPodNotes(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="drv-scan-btn"
+                    onClick={() => setScannerOpen(true)}
+                  >
+                    <ScanFrameIcon />
+                    <span>Scan</span>
+                  </button>
+                </div>
+                <p className="drv-helper">
+                  A scanned code is saved as a delivery-note reference. It does not prove the document or the seal.
+                </p>
+              </div>
+
+              <div className="drv-photo-field">
+                <PhotoProofPicker value={podPhoto} onChange={setPodPhoto} label="Attach delivery / seal photo" />
+              </div>
+            </div>
+
+            <SignaturePad onSign={setSignature} onClear={() => setSignature("")} />
+          </div>
+        </div>
+      </main>
+
+      <footer className="drv-bottom-bar">
+        <div className="drv-bottom-inner">
+          <div className="drv-bottom-mobile-stack">
+            <button
+              type="button"
+              className="drv-btn drv-btn-primary drv-btn-block"
+              disabled={busy}
+              onClick={submit}
+            >
+              Sign &amp; finish delivery
+            </button>
+            <button
+              type="button"
+              className="drv-btn drv-report-link-btn"
+              style={{ marginTop: 6 }}
+              onClick={onReport}
+            >
+              <ReportIcon />
+              <span>Report a problem</span>
+            </button>
+          </div>
+
+          <div className="drv-bottom-tablet-row">
+            <button
+              type="button"
+              className="drv-btn drv-btn-primary"
+              disabled={busy}
+              onClick={submit}
+            >
+              Sign &amp; finish delivery
+            </button>
+            <button type="button" className="drv-btn drv-btn-secondary" onClick={onReport}>
+              <ReportIcon />
+              <span>Report a problem</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {scannerOpen ? (
+        <CameraScanner
+          title="Scan a delivery-note reference"
+          onClose={() => setScannerOpen(false)}
+          onScan={(code) => {
+            setScannerOpen(false);
+            setPodNotes((prev) => (prev ? `${prev} [BOL: ${code}]` : `[BOL: ${code}]`));
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SecondaryDetails({
+  driver,
+  trip,
+  later,
+  doneTrips,
+  events,
+  waybill,
+  metrics,
+  refs,
+  now,
+  onSignOut,
+}: {
+  driver: Driver;
+  trip: Trip;
+  later: Trip[];
+  doneTrips: Trip[];
+  events: EventRecord[];
+  waybill: Waybill | undefined;
+  metrics: RouteMetrics;
+  refs: Refs;
+  now: number;
+  onSignOut: () => void;
+}) {
+  const { nextStopSite, detentionMinutes } = metrics;
+
+  return (
+    <section className="drv-secondary" aria-label="Additional trip details">
+      <details className="drv-details">
+        <summary>
+          <span>Cargo manifest, geofence &amp; map</span>
+          <ChevronDownIcon />
+        </summary>
+        <div className="drv-details-body">
+          <div className="drv-phone-only">
+            <DriverRouteMap trip={trip} later={later} metrics={metrics} refs={refs} now={now} />
+          </div>
+
+          <div className="drv-kv-grid">
+            <div className="drv-kv-box">
+              <span className="drv-kv-label">Target geofence</span>
+              <span className="drv-kv-val">
+                {nextStopSite ? `${nextStopSite.geofenceM}m · ${nextStopSite.lat.toFixed(3)}, ${nextStopSite.lng.toFixed(3)}` : "—"}
+              </span>
+            </div>
+            {detentionMinutes !== null ? (
+              <div className="drv-kv-box">
+                <span className="drv-kv-label">Detention timer</span>
+                <span className="drv-kv-val">
+                  {detentionMinutes > 120
+                    ? `OVERTIME +${formatDuration(detentionMinutes - 120)}`
+                    : `${formatDuration(detentionMinutes)} / 2h free`}
+                </span>
+              </div>
+            ) : null}
+            <div className="drv-kv-box">
+              <span className="drv-kv-label">Total cargo</span>
+              <span className="drv-kv-val">{waybill ? `${waybill.totalUnits} units` : "—"}</span>
+            </div>
+            <div className="drv-kv-box">
+              <span className="drv-kv-label">Gross weight</span>
+              <span className="drv-kv-val">{waybill ? formatKg(waybill.totalWeightKg) : "—"}</span>
+            </div>
+          </div>
+
+          {waybill?.handlingUnits.length ? (
+            <div className="drv-hu-list">
+              {waybill.handlingUnits.map((h) => (
+                <span key={h.code} className="drv-hu-pill">
+                  {h.code} · {h.qty}×{h.skuCode}
+                  {h.expiryDate ? ` · Exp ${h.expiryDate.slice(0, 10)}` : ""}
+                </span>
+              ))}
+            </div>
+          ) : waybill?.lines.length ? (
+            <div className="drv-hu-list">
+              {waybill.lines.map((l, idx) => (
+                <span key={`${l.orderCode}-${l.skuCode}-${idx}`} className="drv-hu-pill">
+                  {l.skuCode} · {l.qty} units ({l.orderCode})
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="drv-sub">No itemized outbound manifest attached to this trip.</p>
+          )}
+        </div>
+      </details>
+
+      <details className="drv-details">
+        <summary>
+          <span>Trip log ({events.length})</span>
+          <ChevronDownIcon />
+        </summary>
+        <div className="drv-details-body">
+          <EventFeed events={events} />
+        </div>
+      </details>
+
+      {later.length ? (
+        <details className="drv-details">
+          <summary>
+            <span>Up next ({later.length})</span>
+            <ChevronDownIcon />
+          </summary>
+          <div className="drv-details-body">
+            {later.map((t) => (
+              <div key={t.id} className="drv-trip-list-item">
+                <div className="row-between">
+                  <strong className="drv-num">{t.code}</strong>
+                  <Pill value={t.status} />
+                </div>
+                <span className="drv-sub">
+                  {refs.siteName(t.originSiteId)} → {refs.siteName(t.destinationSiteId)}
+                </span>
+                <span className="drv-sub drv-num">
+                  Departs {fmtDateTime(t.plannedDeparture)} ({fromNow(t.plannedDeparture, now)})
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      {doneTrips.length ? (
+        <details className="drv-details">
+          <summary>
+            <span>Earlier trips ({doneTrips.length})</span>
+            <ChevronDownIcon />
+          </summary>
+          <div className="drv-details-body">
+            {doneTrips.map((t) => (
+              <div key={t.id} className="drv-trip-list-item">
+                <div className="row-between">
+                  <strong className="drv-num">{t.code}</strong>
+                  <span className="drv-sub drv-num">{fmtDateTime(t.completedAt)}</span>
+                </div>
+                <span className="drv-sub">
+                  {refs.siteCode(t.originSiteId)} → {refs.siteCode(t.destinationSiteId)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      <div className="drv-session-bar">
+        <span className="drv-sub">Signed in as {driver.name}</span>
+        <button type="button" className="drv-signout-btn" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function IssueModal({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+  const { busy, run } = useAction();
+  const [kind, setKind] = useState<IssueKind>("delay");
+  const [message, setMessage] = useState("");
+  const [shareLocation, setShareLocation] = useState(true);
+  const [proofPhoto, setProofPhoto] = useState("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const position = () =>
+    new Promise<{ lat?: number; lng?: number }>((resolve) => {
+      if (!shareLocation || !navigator.geolocation) return resolve({});
+      navigator.geolocation.getCurrentPosition(
+        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        () => resolve({}),
+        { timeout: 4000 },
+      );
+    });
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Report a problem" onMouseDown={(e) => e.stopPropagation()}>
+        <header className="modal-head">
+          <h3>Report a problem</h3>
+          <button type="button" className="drv-signout-btn" onClick={onClose}>
+            Close
+          </button>
+        </header>
+
+        <div className="drv-epod-fields">
+          <div className="drv-issue-grid" role="group" aria-label="Problem type">
+            {ISSUE_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`drv-issue-choice${kind === k ? " is-on" : ""}`}
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+              >
+                {humanize(k)}
+              </button>
+            ))}
+          </div>
+
+          {kind === "breakdown" ? (
+            <p className="drv-helper" style={{ color: "var(--drv-danger)", fontWeight: 600 }}>
+              A breakdown sends the truck to maintenance and alerts dispatch.
+            </p>
+          ) : null}
+
+          <div className="drv-field">
+            <label htmlFor="issue-message" className="drv-label">
+              What happened?
+            </label>
+            <textarea
+              id="issue-message"
+              className="drv-textarea"
+              placeholder="Describe the delay, gate hold, or equipment issue..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </div>
+
+          <div className="drv-photo-field">
+            <PhotoProofPicker value={proofPhoto} onChange={setProofPhoto} label="Attach photo of issue" />
+          </div>
+
+          <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, cursor: "pointer", fontSize: 14, fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={shareLocation}
+              onChange={(e) => setShareLocation(e.target.checked)}
+              style={{ width: 20, height: 20 }}
+            />
+            <span>Share my location</span>
+          </label>
+
+          <button
+            type="button"
+            className="drv-btn drv-btn-danger drv-btn-block"
+            disabled={busy || !message.trim()}
+            onClick={async () => {
+              const ok = await run(
+                async () =>
+                  api.post(`/trips/${trip.id}/issues`, {
+                    kind,
+                    message: message.trim(),
+                    ...(proofPhoto ? { proofPhoto } : {}),
+                    ...(await position()),
+                  }),
+                "Dispatch has been notified",
+              );
+              if (ok) onClose();
+            }}
+          >
+            Send to dispatch
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ActiveTripWorkspace({
   driver,
   trip,
@@ -525,138 +1127,128 @@ function ActiveTripWorkspace({
     };
   })();
 
-  if (screen === "epod") {
-    return (
-      <main className="drv-scroll">
-        <div className="drv-container">
-          <div className="drv-epod-head">
-            <button type="button" className="drv-back-btn" onClick={() => onChangeScreen("trip")} aria-label="Back to active trip">
-              &lt;
-            </button>
-            <div>
-              <h1 className="drv-epod-title">Confirm delivery</h1>
-              <p className="drv-epod-sub">
-                {trip.code} · {refs.siteName(trip.destinationSiteId)}
-              </p>
-            </div>
-          </div>
-          <p className="drv-sub">Loading confirmation view…</p>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <>
-      <main className="drv-scroll">
-        <div className="drv-container">
-          <DriverHeader driver={driver} />
-          <NudgeBanner role="driver" driverId={driver.id} />
-          <ErrorNote error={error} />
+      {screen === "epod" ? (
+        <ConfirmDeliveryScreen
+          trip={trip}
+          refs={refs}
+          busy={busy}
+          onBack={() => onChangeScreen("trip")}
+          onReport={() => setReporting(true)}
+          onSubmit={async (payload) => {
+            const ok = await run(
+              () => api.post<Trip>(`/trips/${trip.id}/complete`, payload),
+              "Trip completed with e-POD",
+            );
+            if (ok) onChangeScreen("trip");
+          }}
+        />
+      ) : (
+        <>
+          <main className="drv-scroll">
+            <div className="drv-container">
+              <DriverHeader driver={driver} />
+              <NudgeBanner role="driver" driverId={driver.id} />
+              <ErrorNote error={error} />
 
-          <div className="drv-grid">
-            <div className="drv-col-left">
-              <TripHeroCard trip={trip} refs={refs} />
-              <TripProgressCard trip={trip} events={events.data ?? []} refs={refs} now={now} />
-              {trip.notes ? <DispatchCallout notes={trip.notes} /> : null}
-              <div className="drv-phone-only">
-                <PhoneRouteCard trip={trip} refs={refs} metrics={metrics} now={now} />
+              <div className="drv-grid">
+                <div className="drv-col-left">
+                  <TripHeroCard trip={trip} refs={refs} />
+                  <TripProgressCard trip={trip} events={events.data ?? []} refs={refs} now={now} />
+                  {trip.notes ? <DispatchCallout notes={trip.notes} /> : null}
+                  <div className="drv-phone-only">
+                    <PhoneRouteCard trip={trip} refs={refs} metrics={metrics} now={now} />
+                  </div>
+                  <div className="drv-phone-only">
+                    <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
+                  </div>
+                </div>
+
+                <div className="drv-col-right drv-tablet-only">
+                  <DriverRoutePanel trip={trip} later={later} metrics={metrics} refs={refs} now={now} />
+                  <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
+                </div>
               </div>
-              <div className="drv-phone-only">
-                <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
-              </div>
+
+              <SecondaryDetails
+                driver={driver}
+                trip={trip}
+                later={later}
+                doneTrips={doneTrips}
+                events={events.data ?? []}
+                waybill={waybill.data}
+                metrics={metrics}
+                refs={refs}
+                now={now}
+                onSignOut={onSignOut}
+              />
             </div>
+          </main>
 
-            <div className="drv-col-right drv-tablet-only">
-              <DriverRoutePanel trip={trip} later={later} metrics={metrics} refs={refs} now={now} />
-              <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
-            </div>
-          </div>
-
-          <div className="drv-session-bar">
-            <span className="drv-sub">
-              {doneTrips.length} completed · {later.length} queued
-            </span>
-            <button type="button" className="drv-signout-btn" onClick={onSignOut}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      </main>
-
-      <footer className="drv-bottom-bar">
-        <div className="drv-bottom-inner">
-          <div className="drv-bottom-mobile-stack">
-            <button
-              type="button"
-              className="drv-btn drv-btn-primary drv-btn-block"
-              disabled={primaryAction.disabled}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </button>
-            <div className="drv-bottom-secondary-row" style={{ marginTop: 10 }}>
-              {metrics.mapsUrl ? (
-                <a
-                  href={metrics.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="drv-btn drv-btn-nav"
+          <footer className="drv-bottom-bar">
+            <div className="drv-bottom-inner">
+              <div className="drv-bottom-mobile-stack">
+                <button
+                  type="button"
+                  className="drv-btn drv-btn-primary drv-btn-block"
+                  disabled={primaryAction.disabled}
+                  onClick={primaryAction.onClick}
                 >
-                  <NavigateIcon />
-                  <span>Navigate</span>
-                </a>
-              ) : (
-                <button type="button" className="drv-btn drv-btn-nav" disabled>
-                  <NavigateIcon />
-                  <span>Navigate</span>
+                  {primaryAction.label}
                 </button>
-              )}
-              <button type="button" className="drv-btn drv-btn-secondary" onClick={() => onOpenWaybill(trip.id)}>
-                <WaybillIcon />
-                <span>Waybill</span>
-              </button>
-              <button type="button" className="drv-btn drv-btn-secondary" onClick={() => setReporting((v) => !v)}>
-                <ReportIcon />
-                <span>Report</span>
-              </button>
+                <div className="drv-bottom-secondary-row" style={{ marginTop: 10 }}>
+                  {metrics.mapsUrl ? (
+                    <a
+                      href={metrics.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="drv-btn drv-btn-nav"
+                    >
+                      <NavigateIcon />
+                      <span>Navigate</span>
+                    </a>
+                  ) : (
+                    <button type="button" className="drv-btn drv-btn-nav" disabled>
+                      <NavigateIcon />
+                      <span>Navigate</span>
+                    </button>
+                  )}
+                  <button type="button" className="drv-btn drv-btn-secondary" onClick={() => onOpenWaybill(trip.id)}>
+                    <WaybillIcon />
+                    <span>Waybill</span>
+                  </button>
+                  <button type="button" className="drv-btn drv-btn-secondary" onClick={() => setReporting(true)}>
+                    <ReportIcon />
+                    <span>Report</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="drv-bottom-tablet-row">
+                <button
+                  type="button"
+                  className="drv-btn drv-btn-primary"
+                  disabled={primaryAction.disabled}
+                  onClick={primaryAction.onClick}
+                >
+                  {primaryAction.label}
+                </button>
+                <button type="button" className="drv-btn drv-btn-secondary" onClick={() => onOpenWaybill(trip.id)}>
+                  <WaybillIcon />
+                  <span>Waybill</span>
+                </button>
+                <button type="button" className="drv-btn drv-btn-secondary" onClick={() => setReporting(true)}>
+                  <ReportIcon />
+                  <span>Report a problem</span>
+                </button>
+              </div>
             </div>
-          </div>
+          </footer>
+        </>
+      )}
 
-          <div className="drv-bottom-tablet-row">
-            <button
-              type="button"
-              className="drv-btn drv-btn-primary"
-              disabled={primaryAction.disabled}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </button>
-            <button type="button" className="drv-btn drv-btn-secondary" onClick={() => onOpenWaybill(trip.id)}>
-              <WaybillIcon />
-              <span>Waybill</span>
-            </button>
-            <button type="button" className="drv-btn drv-btn-secondary" onClick={() => setReporting((v) => !v)}>
-              <ReportIcon />
-              <span>Report a problem</span>
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      {reporting ? (
-        <div className="modal-backdrop" onMouseDown={() => setReporting(false)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label="Report a problem" onMouseDown={(e) => e.stopPropagation()}>
-            <header className="modal-head">
-              <h3>Report a problem</h3>
-              <button type="button" className="drv-signout-btn" onClick={() => setReporting(false)}>
-                Close
-              </button>
-            </header>
-            <p className="drv-sub">Issue form loading in next step.</p>
-          </div>
-        </div>
-      ) : null}
+      {reporting ? <IssueModal trip={trip} onClose={() => setReporting(false)} /> : null}
     </>
   );
 }
