@@ -25,9 +25,13 @@ import {
   WaybillModal,
   type Refs,
 } from "@corelogistics/ui";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DriverNavigation } from "./DriverNavigation";
+import { DriverNavigation, MiniNavigationCard, type NavState } from "./DriverNavigation";
 import { DriverRouteMap, DriverRoutePanel, useRoadRoute, useRouteMetrics, type RouteMetrics } from "./DriverRoutePanel";
+
+gsap.registerPlugin(useGSAP);
 
 const rank = (t: Trip) => ({ in_transit: 0, arrived: 1, dispatched: 2, planned: 3 })[t.status as "planned"] ?? 9;
 
@@ -230,7 +234,8 @@ function DriverHome({ driver, refs, onSignOut }: { driver: Driver; refs: Refs; o
     live: (e) => e.type === "trip.completed",
   });
   const [waybillTripId, setWaybillTripId] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"trip" | "epod" | "nav">("trip");
+  const [screen, setScreen] = useState<"trip" | "epod">("trip");
+  const [navState, setNavState] = useState<NavState>("off");
 
   const list = [...(active.data ?? [])].sort((a, b) => rank(a) - rank(b) || Date.parse(a.plannedDeparture) - Date.parse(b.plannedDeparture));
   const current = list[0] ?? null;
@@ -255,7 +260,9 @@ function DriverHome({ driver, refs, onSignOut }: { driver: Driver; refs: Refs; o
           now={now}
           error={active.error || done.error}
           screen={screen}
+          navState={navState}
           onChangeScreen={setScreen}
+          onChangeNavState={setNavState}
           onOpenWaybill={setWaybillTripId}
           onSignOut={onSignOut}
         />
@@ -718,6 +725,25 @@ function ConfirmDeliveryScreen({
   const [signature, setSignature] = useState("");
   const [podPhoto, setPodPhoto] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const epodRef = useRef<HTMLDivElement | null>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".drv-epod-head, .drv-epod-fields > *, .drv-epod-sig-col", {
+          y: 12,
+          autoAlpha: 0,
+          duration: 0.24,
+          stagger: 0.04,
+          ease: "power2.out",
+          clearProps: "all",
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: epodRef },
+  );
 
   const destName = refs.siteName(trip.destinationSiteId);
   const submit = () =>
@@ -731,7 +757,7 @@ function ConfirmDeliveryScreen({
   return (
     <>
       <main className="drv-scroll">
-        <div className="drv-container drv-epod-container">
+        <div ref={epodRef} className="drv-container drv-epod-container">
           <header className="drv-epod-head">
             <button type="button" className="drv-back-btn" onClick={onBack} aria-label="Back to active trip">
               <ChevronLeftIcon />
@@ -1123,7 +1149,9 @@ function ActiveTripWorkspace({
   now,
   error,
   screen,
+  navState,
   onChangeScreen,
+  onChangeNavState,
   onOpenWaybill,
   onSignOut,
 }: {
@@ -1134,11 +1162,14 @@ function ActiveTripWorkspace({
   refs: Refs;
   now: number;
   error: string | null;
-  screen: "trip" | "epod" | "nav";
-  onChangeScreen: (next: "trip" | "epod" | "nav") => void;
+  screen: "trip" | "epod";
+  navState: NavState;
+  onChangeScreen: (next: "trip" | "epod") => void;
+  onChangeNavState: (next: NavState) => void;
   onOpenWaybill: (tripId: string) => void;
   onSignOut: () => void;
 }) {
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const { busy, run } = useAction();
   const events = useApi<EventRecord[]>(`/trips/${trip.id}/events`, { live: (e) => e.tripId === trip.id });
   const waybill = useApi<Waybill>(`/trips/${trip.id}/waybill`, { live: false });
@@ -1146,7 +1177,26 @@ function ActiveTripWorkspace({
   const [reporting, setReporting] = useState(false);
   const [livePos, setLivePos] = useState<[number, number] | null>(null);
 
-  const isNavigating = screen === "nav";
+  const isNavigating = navState !== "off";
+
+  useGSAP(
+    () => {
+      if (screen !== "trip" || navState === "preview" || navState === "active") return;
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".drv-hero, .drv-progress-card, .drv-callout, .drv-route-panel, .drv-col-left .drv-card", {
+          y: 12,
+          autoAlpha: 0,
+          duration: 0.26,
+          stagger: 0.04,
+          ease: "power2.out",
+          clearProps: "all",
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: workspaceRef, dependencies: [trip.id, screen] },
+  );
 
   useEffect(() => {
     if (!isNavigating || typeof navigator === "undefined" || !navigator.geolocation) return;
@@ -1219,7 +1269,22 @@ function ActiveTripWorkspace({
 
   return (
     <>
-      {screen === "epod" ? (
+      {navState === "preview" || navState === "active" ? (
+        <DriverNavigation
+          phase={navState}
+          trip={trip}
+          later={later}
+          metrics={metrics}
+          refs={refs}
+          now={now}
+          livePos={livePos}
+          navOrigin={navOrigin}
+          roadRoute={roadRoute}
+          onStart={() => onChangeNavState("active")}
+          onMinimize={() => onChangeNavState("minimized")}
+          onExit={() => onChangeNavState("off")}
+        />
+      ) : screen === "epod" ? (
         <ConfirmDeliveryScreen
           trip={trip}
           refs={refs}
@@ -1234,25 +1299,30 @@ function ActiveTripWorkspace({
             if (ok) onChangeScreen("trip");
           }}
         />
-      ) : screen === "nav" ? (
-        <DriverNavigation
-          trip={trip}
-          later={later}
-          metrics={metrics}
-          refs={refs}
-          now={now}
-          livePos={livePos}
-          navOrigin={navOrigin}
-          roadRoute={roadRoute}
-          onExit={() => onChangeScreen("trip")}
-        />
       ) : (
         <>
           <main className="drv-scroll">
-            <div className="drv-container">
+            <div ref={workspaceRef} className="drv-container">
               <DriverHeader driver={driver} />
               <NudgeBanner role="driver" driverId={driver.id} />
               <ErrorNote error={error} />
+
+              {navState === "minimized" ? (
+                <div className="drv-phone-only">
+                  <MiniNavigationCard
+                    trip={trip}
+                    later={later}
+                    metrics={metrics}
+                    refs={refs}
+                    now={now}
+                    livePos={livePos}
+                    navOrigin={navOrigin}
+                    roadRoute={roadRoute}
+                    onExpand={() => onChangeNavState("active")}
+                    onExit={() => onChangeNavState("off")}
+                  />
+                </div>
+              ) : null}
 
               <div className="drv-grid">
                 <div className="drv-col-left">
@@ -1271,14 +1341,29 @@ function ActiveTripWorkspace({
                 </div>
 
                 <div className="drv-col-right drv-tablet-only">
-                  <DriverRoutePanel
-                    trip={trip}
-                    later={later}
-                    metrics={metrics}
-                    refs={refs}
-                    now={now}
-                    onStartNavigate={() => onChangeScreen("nav")}
-                  />
+                  {navState === "minimized" ? (
+                    <MiniNavigationCard
+                      trip={trip}
+                      later={later}
+                      metrics={metrics}
+                      refs={refs}
+                      now={now}
+                      livePos={livePos}
+                      navOrigin={navOrigin}
+                      roadRoute={roadRoute}
+                      onExpand={() => onChangeNavState("active")}
+                      onExit={() => onChangeNavState("off")}
+                    />
+                  ) : (
+                    <DriverRoutePanel
+                      trip={trip}
+                      later={later}
+                      metrics={metrics}
+                      refs={refs}
+                      now={now}
+                      onStartNavigate={() => onChangeNavState("preview")}
+                    />
+                  )}
                   <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
                 </div>
               </div>
@@ -1314,7 +1399,7 @@ function ActiveTripWorkspace({
                     type="button"
                     className="drv-btn drv-btn-nav"
                     disabled={!metrics.nextStopSite}
-                    onClick={() => onChangeScreen("nav")}
+                    onClick={() => onChangeNavState(navState === "minimized" ? "active" : "preview")}
                   >
                     <NavigateIcon />
                     <span>Navigate</span>
