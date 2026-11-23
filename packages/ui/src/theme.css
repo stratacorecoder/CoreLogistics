@@ -1,6 +1,57 @@
 @import "./sitemap-overlays.css";
 
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--shadcn-muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--shadcn-accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
 :root, [data-theme="light"] {
+  --background: #f4f7fb;
+  --foreground: #0f172a;
+  --card: rgba(255, 255, 255, 0.84);
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #0f172a;
+  --shadcn-muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --shadcn-accent: #e0ecff;
+  --accent-foreground: #1e3a8a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: rgba(15, 23, 42, 0.12);
+  --input: rgba(15, 23, 42, 0.16);
+  --ring: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #0ea5e9;
+  --chart-3: #6366f1;
+  --chart-4: #14b8a6;
+  --chart-5: #f59e0b;
   color-scheme: light;
   --bg-mesh-1: #e0eafc;
   --bg-mesh-2: #cfdef3;
@@ -85,6 +136,30 @@
 }
 
 [data-theme="dark"] {
+  --background: #070b14;
+  --foreground: #f8fafc;
+  --card: rgba(15, 23, 42, 0.78);
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --shadcn-muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --shadcn-accent: rgba(59, 130, 246, 0.16);
+  --accent-foreground: #bfdbfe;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #60a5fa;
+  --chart-1: #3b82f6;
+  --chart-2: #06b6d4;
+  --chart-3: #818cf8;
+  --chart-4: #2dd4bf;
+  --chart-5: #fbbf24;
   color-scheme: dark;
   --bg-mesh-1: #090d16;
   --bg-mesh-2: #0f172a;
@@ -1643,4 +1718,127 @@ h1, h2, h3, p { margin: 0; }
     transform: none;
   }
 }
+
+/* Liquid Glass Button & Input primitives for AuthComponent ---------------- */
+.glass-button-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-radius: 9999px;
+}
+
+.glass-button-wrap.w-full {
+  display: flex;
+  width: 100%;
+}
+
+.glass-button-wrap.w-full .glass-button {
+  width: 100%;
+}
+
+.glass-button.signin-submit {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 24px -6px rgba(37, 99, 235, 0.45);
+}
+
+.glass-button-wrap:hover .glass-button.signin-submit:not(:disabled) {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 14px 28px -6px rgba(37, 99, 235, 0.55);
+}
+
+.glass-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--foreground);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 20px -6px rgba(15, 23, 42, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+[data-theme="dark"] .glass-button {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 8px 24px -6px rgba(0, 0, 0, 0.55);
+}
+
+.glass-button-wrap:hover .glass-button:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 26px -6px rgba(37, 99, 235, 0.3);
+}
+
+.glass-button-wrap:active .glass-button:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.glass-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.glass-button-shadow {
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.25);
+  opacity: 0.6;
+  z-index: 0;
+}
+
+.glass-input-wrap {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 4px 16px -4px rgba(15, 23, 42, 0.08);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-theme="dark"] .glass-input-wrap {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 20px -6px rgba(0, 0, 0, 0.45);
+}
+
+.glass-input-wrap:focus-within {
+  border-color: var(--ring);
+  box-shadow:
+    0 0 0 3px rgba(59, 130, 246, 0.18),
+    0 6px 20px -4px rgba(15, 23, 42, 0.12);
+}
+
+.glass-input {
+  position: relative;
+}
+
 

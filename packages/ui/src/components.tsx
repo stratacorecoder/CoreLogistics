@@ -2,7 +2,7 @@ import { humanize, type EventRecord, type RegisterInput, type Site } from "@core
 import { LogOut, Moon, PanelLeft, PanelLeftClose, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getActor } from "./api.js";
-import { SignIn2 } from "./components/ui/clean-minimal-sign-in.js";
+import { AuthComponent } from "./components/ui/sign-up.tsx";
 import { fmtDateTime } from "./format.js";
 import { useStreamStatus, useToasts } from "./live.js";
 import { useDeskMotion, useThemeWipe } from "./motion.js";
@@ -379,7 +379,14 @@ export function LoginPage({
   onRegister?: (input: RegisterInput) => Promise<void>;
   defaultRole?: AppRoleId;
 }) {
-  return <SignIn2 onSubmit={onSubmit} onRegister={onRegister} defaultRole={defaultRole} />;
+  return (
+    <AuthComponent
+      brandName="CoreLogistics"
+      onSubmit={onSubmit}
+      onRegister={onRegister}
+      defaultRole={defaultRole}
+    />
+  );
 }
 
 export function Toasts() {
