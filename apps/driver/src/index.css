@@ -500,14 +500,6 @@
 }
 
 /* Tablet Layout & Real Leaflet Map Panel -------------------------------- */
-.drv-tablet-only {
-  display: none;
-}
-
-.drv-phone-only {
-  display: block;
-}
-
 .drv-grid {
   display: flex;
   flex-direction: column;
@@ -521,6 +513,14 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+.drv-tablet-only {
+  display: none;
+}
+
+.drv-phone-only {
+  display: block;
 }
 
 .drv-route-panel {
@@ -672,6 +672,105 @@
 .drv-map-truck-tag {
   font-weight: 600;
   opacity: 0.92;
+}
+
+/* In-App Turn-by-Turn Navigation ---------------------------------------- */
+.drv-nav-banner {
+  background: var(--drv-hero-bg);
+  color: var(--drv-hero-ink);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.drv-nav-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.drv-nav-turn-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--drv-primary);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.drv-nav-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drv-nav-instruction {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #FFFFFF;
+}
+
+.drv-nav-meta {
+  font-size: 12.5px;
+  color: var(--drv-hero-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-nav-step-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.drv-nav-step-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: var(--drv-hero-chip);
+  color: #FFFFFF;
+  font-family: var(--drv-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drv-nav-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.drv-nav-step-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--drv-hero-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.drv-nav-screen-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.drv-nav-screen-map {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Buttons & Bottom Action Bar -------------------------------------------- */

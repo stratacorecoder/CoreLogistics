@@ -26,7 +26,7 @@ import {
   type Refs,
 } from "@corelogistics/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DriverRouteMap, DriverRoutePanel, useRouteMetrics, type RouteMetrics } from "./DriverRoutePanel";
+import { DriverRouteMap, DriverRoutePanel, TurnByTurnBanner, useRoadRoute, useRouteMetrics, type RoadRoute, type RouteMetrics } from "./DriverRoutePanel";
 
 const rank = (t: Trip) => ({ in_transit: 0, arrived: 1, dispatched: 2, planned: 3 })[t.status as "planned"] ?? 9;
 
@@ -229,17 +229,17 @@ function DriverHome({ driver, refs, onSignOut }: { driver: Driver; refs: Refs; o
     live: (e) => e.type === "trip.completed",
   });
   const [waybillTripId, setWaybillTripId] = useState<string | null>(null);
-  const [screen, setScreen] = useState<"trip" | "epod">("trip");
+  const [screen, setScreen] = useState<"trip" | "epod" | "nav">("trip");
 
   const list = [...(active.data ?? [])].sort((a, b) => rank(a) - rank(b) || Date.parse(a.plannedDeparture) - Date.parse(b.plannedDeparture));
   const current = list[0] ?? null;
   const later = list.slice(1);
 
   useEffect(() => {
-    if (!current || current.status !== "arrived") {
+    if ((!current || current.status !== "arrived") && screen === "epod") {
       setScreen("trip");
     }
-  }, [current?.id, current?.status]);
+  }, [current?.id, current?.status, screen]);
 
   return (
     <>
@@ -1113,6 +1113,106 @@ function IssueModal({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   );
 }
 
+function PhoneNavigationScreen({
+  trip,
+  later,
+  metrics,
+  refs,
+  now,
+  livePos,
+  roadRoute,
+  primaryAction,
+  onClose,
+}: {
+  trip: Trip;
+  later: Trip[];
+  metrics: RouteMetrics;
+  refs: Refs;
+  now: number;
+  livePos: [number, number] | null;
+  roadRoute: RoadRoute;
+  primaryAction: { label: string; disabled: boolean; onClick: () => void };
+  onClose: () => void;
+}) {
+  const destName = metrics.nextStopSite?.name ?? refs.siteName(trip.destinationSiteId);
+
+  return (
+    <>
+      <main className="drv-scroll" style={{ display: "flex", flexDirection: "column" }}>
+        <div className="drv-container" style={{ flex: 1, minHeight: 0 }}>
+          <header className="drv-epod-head">
+            <button type="button" className="drv-back-btn" onClick={onClose} aria-label="Back to active trip">
+              <ChevronLeftIcon />
+            </button>
+            <div>
+              <h1 className="drv-epod-title">Navigation</h1>
+              <p className="drv-epod-sub">
+                {trip.code} · {destName}
+              </p>
+            </div>
+          </header>
+
+          <div className="drv-nav-screen-body">
+            <TurnByTurnBanner
+              roadRoute={roadRoute}
+              destinationName={destName}
+              fallbackDistanceKm={metrics.routeDistanceKm}
+            />
+            <div className="drv-nav-screen-map">
+              <DriverRouteMap
+                trip={trip}
+                later={later}
+                metrics={metrics}
+                refs={refs}
+                now={now}
+                navigating
+                livePos={livePos}
+                roadCoords={roadRoute.coords}
+              />
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="drv-bottom-bar">
+        <div className="drv-bottom-inner">
+          <div className="drv-bottom-mobile-stack">
+            <button
+              type="button"
+              className="drv-btn drv-btn-primary drv-btn-block"
+              disabled={primaryAction.disabled}
+              onClick={primaryAction.onClick}
+            >
+              {primaryAction.label}
+            </button>
+            <button
+              type="button"
+              className="drv-btn drv-report-link-btn"
+              style={{ marginTop: 6 }}
+              onClick={onClose}
+            >
+              End navigation
+            </button>
+          </div>
+          <div className="drv-bottom-tablet-row">
+            <button
+              type="button"
+              className="drv-btn drv-btn-primary"
+              disabled={primaryAction.disabled}
+              onClick={primaryAction.onClick}
+            >
+              {primaryAction.label}
+            </button>
+            <button type="button" className="drv-btn drv-btn-secondary" onClick={onClose}>
+              End navigation
+            </button>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
+
 function ActiveTripWorkspace({
   driver,
   trip,
@@ -1133,8 +1233,8 @@ function ActiveTripWorkspace({
   refs: Refs;
   now: number;
   error: string | null;
-  screen: "trip" | "epod";
-  onChangeScreen: (next: "trip" | "epod") => void;
+  screen: "trip" | "epod" | "nav";
+  onChangeScreen: (next: "trip" | "epod" | "nav") => void;
   onOpenWaybill: (tripId: string) => void;
   onSignOut: () => void;
 }) {
@@ -1143,6 +1243,33 @@ function ActiveTripWorkspace({
   const waybill = useApi<Waybill>(`/trips/${trip.id}/waybill`, { live: false });
   const metrics = useRouteMetrics(trip, driver, refs, now);
   const [reporting, setReporting] = useState(false);
+  const [tabletNavigating, setTabletNavigating] = useState(false);
+  const [livePos, setLivePos] = useState<[number, number] | null>(null);
+
+  const isNavigating = screen === "nav" || tabletNavigating;
+
+  useEffect(() => {
+    if (!isNavigating || typeof navigator === "undefined" || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => setLivePos([pos.coords.latitude, pos.coords.longitude]),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 10_000 },
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [isNavigating]);
+
+  const veh = trip.vehicleId ? refs.vehicleById.get(trip.vehicleId) : undefined;
+  const navOrigin: [number, number] | null = livePos
+    ? livePos
+    : veh?.lastLat != null && veh?.lastLng != null
+      ? [veh.lastLat, veh.lastLng]
+      : metrics.routeSites[0]
+        ? [metrics.routeSites[0].lat, metrics.routeSites[0].lng]
+        : null;
+  const navDest: [number, number] | null = metrics.nextStopSite
+    ? [metrics.nextStopSite.lat, metrics.nextStopSite.lng]
+    : null;
+  const roadRoute = useRoadRoute(navOrigin, navDest, isNavigating);
 
   const act = (path: string, msg: string) => run(() => api.post<Trip>(`/trips/${trip.id}/${path}`), msg);
   const nextStop = trip.status === "in_transit" ? trip.stops.find((s) => !s.departedAt) : undefined;
@@ -1207,6 +1334,21 @@ function ActiveTripWorkspace({
             if (ok) onChangeScreen("trip");
           }}
         />
+      ) : screen === "nav" ? (
+        <PhoneNavigationScreen
+          trip={trip}
+          later={later}
+          metrics={metrics}
+          refs={refs}
+          now={now}
+          livePos={livePos}
+          roadRoute={roadRoute}
+          primaryAction={primaryAction}
+          onClose={() => {
+            setTabletNavigating(false);
+            onChangeScreen("trip");
+          }}
+        />
       ) : (
         <>
           <main className="drv-scroll">
@@ -1232,7 +1374,17 @@ function ActiveTripWorkspace({
                 </div>
 
                 <div className="drv-col-right drv-tablet-only">
-                  <DriverRoutePanel trip={trip} later={later} metrics={metrics} refs={refs} now={now} />
+                  <DriverRoutePanel
+                    trip={trip}
+                    later={later}
+                    metrics={metrics}
+                    refs={refs}
+                    now={now}
+                    navigating={tabletNavigating}
+                    livePos={livePos}
+                    roadRoute={roadRoute}
+                    onToggleNavigate={() => setTabletNavigating((v) => !v)}
+                  />
                   <RigSummaryCard trip={trip} refs={refs} waybill={waybill.data} />
                 </div>
               </div>
@@ -1264,22 +1416,15 @@ function ActiveTripWorkspace({
                   {primaryAction.label}
                 </button>
                 <div className="drv-bottom-secondary-row" style={{ marginTop: 10 }}>
-                  {metrics.mapsUrl ? (
-                    <a
-                      href={metrics.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="drv-btn drv-btn-nav"
-                    >
-                      <NavigateIcon />
-                      <span>Navigate</span>
-                    </a>
-                  ) : (
-                    <button type="button" className="drv-btn drv-btn-nav" disabled>
-                      <NavigateIcon />
-                      <span>Navigate</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="drv-btn drv-btn-nav"
+                    disabled={!metrics.nextStopSite}
+                    onClick={() => onChangeScreen("nav")}
+                  >
+                    <NavigateIcon />
+                    <span>Navigate</span>
+                  </button>
                   <button type="button" className="drv-btn drv-btn-secondary" onClick={() => onOpenWaybill(trip.id)}>
                     <WaybillIcon />
                     <span>Waybill</span>
