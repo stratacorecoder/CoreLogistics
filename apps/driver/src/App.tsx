@@ -407,18 +407,8 @@ function DispatchCallout({ notes }: { notes: string }) {
   );
 }
 
-function PhoneRouteCard({
-  trip,
-  refs,
-  metrics,
-  now,
-}: {
-  trip: Trip;
-  refs: Refs;
-  metrics: RouteMetrics;
-  now: number;
-}) {
-  const points = [
+function buildRouteStops(trip: Trip, refs: Refs, now: number) {
+  return [
     {
       key: "origin",
       name: refs.siteName(trip.originSiteId),
@@ -451,6 +441,39 @@ function PhoneRouteCard({
       here: false,
     },
   ];
+}
+
+function StopList({ points }: { points: ReturnType<typeof buildRouteStops> }) {
+  return (
+    <ol className="drv-route-list">
+      {points.map((p) => (
+        <li key={p.key} className={`drv-stop-row${p.done ? " is-done" : p.here ? " is-here" : ""}`}>
+          <span className="drv-stop-dot" aria-hidden="true" />
+          <div>
+            <div className="drv-stop-name">{p.name}</div>
+            <div className="drv-stop-time">{p.meta}</div>
+          </div>
+          <span className={`drv-stop-pill${p.done ? " is-done" : p.here ? " is-active" : ""}`}>
+            {p.done ? "Done" : p.here ? "Active" : "Next"}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PhoneRouteCard({
+  trip,
+  refs,
+  metrics,
+  now,
+}: {
+  trip: Trip;
+  refs: Refs;
+  metrics: RouteMetrics;
+  now: number;
+}) {
+  const points = buildRouteStops(trip, refs, now);
 
   return (
     <section className="drv-card drv-route-card" aria-label="Route stops">
@@ -460,20 +483,60 @@ function PhoneRouteCard({
           {metrics.routeDistanceKm > 0 ? `${metrics.routeDistanceKm.toFixed(1)} km` : "Direct leg"} · {metrics.legProgressPct}% done
         </span>
       </div>
-      <ol className="drv-route-list">
-        {points.map((p) => (
-          <li key={p.key} className={`drv-stop-row${p.done ? " is-done" : p.here ? " is-here" : ""}`}>
-            <span className="drv-stop-dot" aria-hidden="true" />
-            <div>
-              <div className="drv-stop-name">{p.name}</div>
-              <div className="drv-stop-time">{p.meta}</div>
-            </div>
-            <span className={`drv-stop-pill${p.done ? " is-done" : p.here ? " is-active" : ""}`}>
-              {p.done ? "Done" : p.here ? "Active" : "Next"}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <StopList points={points} />
+    </section>
+  );
+}
+
+function TabletStopsCard({
+  trip,
+  refs,
+  metrics,
+  waybill,
+  now,
+}: {
+  trip: Trip;
+  refs: Refs;
+  metrics: RouteMetrics;
+  waybill: Waybill | undefined;
+  now: number;
+}) {
+  const points = buildRouteStops(trip, refs, now);
+  const { detentionMinutes, nextStopSite } = metrics;
+
+  const detentionLabel =
+    detentionMinutes !== null
+      ? detentionMinutes > 120
+        ? `Overtime +${formatDuration(detentionMinutes - 120)}`
+        : `Detention ${formatDuration(detentionMinutes)} / 2h free`
+      : nextStopSite
+        ? `Geofence ${nextStopSite.geofenceM}m`
+        : "On schedule";
+
+  const detentionTone =
+    detentionMinutes !== null
+      ? detentionMinutes > 120
+        ? "is-danger"
+        : detentionMinutes >= 90
+          ? "is-warn"
+          : "is-ok"
+      : "";
+
+  const footerText = [
+    nextStopSite ? `Target geofence ${nextStopSite.geofenceM}m` : null,
+    waybill && waybill.totalUnits > 0 ? `${waybill.totalUnits} units · ${formatKg(waybill.totalWeightKg)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <section className="drv-card drv-route-card drv-tablet-stops-card" aria-label="Stops and detention">
+      <div className="drv-route-head">
+        <h2 className="drv-section-title">Stops</h2>
+        <span className={`drv-detention-pill ${detentionTone}`}>{detentionLabel}</span>
+      </div>
+      <StopList points={points} />
+      {footerText ? <p className="drv-sub drv-num">{footerText}</p> : null}
     </section>
   );
 }
@@ -1157,6 +1220,9 @@ function ActiveTripWorkspace({
                   <TripHeroCard trip={trip} refs={refs} />
                   <TripProgressCard trip={trip} events={events.data ?? []} refs={refs} now={now} />
                   {trip.notes ? <DispatchCallout notes={trip.notes} /> : null}
+                  <div className="drv-tablet-only drv-tablet-stops-wrap">
+                    <TabletStopsCard trip={trip} refs={refs} metrics={metrics} waybill={waybill.data} now={now} />
+                  </div>
                   <div className="drv-phone-only">
                     <PhoneRouteCard trip={trip} refs={refs} metrics={metrics} now={now} />
                   </div>

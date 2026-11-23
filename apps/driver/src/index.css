@@ -1282,6 +1282,54 @@
     gap: 12px;
   }
 
+  .drv-tablet-stops-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .drv-tablet-stops-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 18px;
+  }
+
+  .drv-tablet-stops-card .drv-stop-row {
+    padding: 6px 0;
+  }
+
+  .drv-detention-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--drv-radius-chip);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: var(--drv-bg);
+    color: var(--drv-muted);
+    white-space: nowrap;
+  }
+
+  .drv-detention-pill.is-ok {
+    background: var(--drv-success-bg);
+    color: var(--drv-success-text);
+  }
+
+  .drv-detention-pill.is-warn {
+    background: var(--drv-warn-bg);
+    color: var(--drv-warn-text);
+  }
+
+  .drv-detention-pill.is-danger {
+    background: var(--drv-danger-bg);
+    color: var(--drv-danger);
+  }
+
   .drv-col-right {
     gap: 12px;
   }
