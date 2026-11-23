@@ -253,6 +253,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     if (
       path === "/health" ||
       path === "/auth/login" ||
+      path === "/auth/register" ||
       path === "/docs" ||
       path.startsWith("/docs/") ||
       path.startsWith("/ingest/")

@@ -1,8 +1,9 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import type { LoginInput, SessionUser } from "@corelogistics/contracts";
+import type { LoginInput, RegisterInput, SessionUser } from "@corelogistics/contracts";
 import type { FastifyRequest } from "fastify";
-import { many, newId, nowIso, one, run } from "../../db.js";
-import { forbidden, HttpError, unauthorized } from "../../errors.js";
+import { many, newId, nowIso, one, run, tx } from "../../db.js";
+import { conflict, forbidden, HttpError, unauthorized } from "../../errors.js";
+import { emit } from "../../events.js";
 
 const SESSION_DAYS = 7;
 export const SESSION_COOKIE_NAME = "cl_session";
@@ -144,6 +145,56 @@ export function login(input: LoginInput, ip?: string): { token: string; user: Se
   const expires = new Date(now + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
   run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [token, row.id, expires]);
   return { token, user: toUser(row) };
+}
+
+function nextDriverCode(): string {
+  const existing = new Set(many<{ code: string }>("SELECT code FROM drivers").map((r) => r.code));
+  let n = existing.size + 1;
+  while (existing.has(`D${String(n).padStart(2, "0")}`)) n += 1;
+  return `D${String(n).padStart(2, "0")}`;
+}
+
+export function register(input: RegisterInput): { token: string; user: SessionUser } {
+  return tx(() => {
+    const username = input.username.trim().toLowerCase();
+    if (userByUsername(username)) {
+      throw conflict("Username is already taken");
+    }
+    const role = input.role ?? "driver";
+    let driverId: string | null = null;
+    if (role === "driver") {
+      driverId = newId("drv");
+      const code = nextDriverCode();
+      run(
+        `INSERT INTO drivers (id, code, name, phone, license_class, license_expiry, status, home_site_id)
+         VALUES (?, ?, ?, ?, ?, ?, 'available', NULL)`,
+        [
+          driverId,
+          code,
+          input.name.trim(),
+          input.phone?.trim() ?? "",
+          input.licenseClass?.trim() || "CE",
+          input.licenseExpiry?.trim() || "2028-12-31",
+        ],
+      );
+      emit(
+        { source: "manual", actor: input.name.trim(), occurredAt: nowIso() },
+        { type: "driver.created", driverId, message: `Driver ${input.name.trim()} registered` },
+      );
+    }
+
+    const userId = newId("usr");
+    const createdAt = nowIso();
+    run(
+      "INSERT INTO users (id, username, password_hash, name, role, driver_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [userId, username, hashPassword(input.password), input.name.trim(), role, driverId, createdAt],
+    );
+    const user = userById(userId)!;
+    const token = randomBytes(24).toString("base64url");
+    const expires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
+    run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [token, user.id, expires]);
+    return { token, user };
+  });
 }
 
 /** Pick and putaway confirmation is a warehouse action. Tower may also confirm, including an override. */

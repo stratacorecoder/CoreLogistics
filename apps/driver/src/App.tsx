@@ -158,7 +158,7 @@ function PencilIcon() {
 }
 
 export default function App() {
-  const { user, ready, signIn, signOut } = useAuth("driver");
+  const { user, ready, signIn, register, signOut } = useAuth("driver");
   const refs = useRefs(Boolean(user));
   const driver = user?.driverId ? refs.drivers?.find((d) => d.id === user.driverId) ?? null : null;
 
@@ -167,7 +167,7 @@ export default function App() {
   }, [driver]);
 
   if (!ready) return null;
-  if (!user) return <LoginPage onSubmit={signIn} />;
+  if (!user) return <LoginPage onSubmit={signIn} onRegister={register} defaultRole="driver" />;
 
   return (
     <div className="drv-shell drv">

@@ -1,8 +1,8 @@
-import { LoginInputSchema, LoginResponseSchema, OkSchema, SessionUserSchema } from "@corelogistics/contracts";
+import { LoginInputSchema, LoginResponseSchema, OkSchema, RegisterInputSchema, SessionUserSchema } from "@corelogistics/contracts";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { unauthorized } from "../../errors.js";
-import { buildSessionCookie, login, logout, sessionUser, tokenOf } from "./service.js";
+import { buildSessionCookie, login, logout, register, sessionUser, tokenOf } from "./service.js";
 
 export default async function authRoutes(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -13,6 +13,16 @@ export default async function authRoutes(app: FastifyInstance) {
     { schema: { tags, body: LoginInputSchema, response: { 200: LoginResponseSchema } } },
     async (req, reply) => {
       const result = login(req.body, req.ip);
+      reply.header("Set-Cookie", buildSessionCookie(result.token, req));
+      return result;
+    },
+  );
+
+  r.post(
+    "/auth/register",
+    { schema: { tags, body: RegisterInputSchema, response: { 200: LoginResponseSchema } } },
+    async (req, reply) => {
+      const result = register(req.body);
       reply.header("Set-Cookie", buildSessionCookie(result.token, req));
       return result;
     },

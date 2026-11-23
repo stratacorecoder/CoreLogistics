@@ -1,8 +1,7 @@
-import { humanize, type EventRecord, type Site } from "@corelogistics/contracts";
+import { humanize, type EventRecord, type RegisterInput, type Site } from "@corelogistics/contracts";
 import { LogOut, Moon, PanelLeft, PanelLeftClose, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getActor } from "./api.js";
-import { usePhoneLayout } from "./deskNotice.js";
 import { SignIn2 } from "./components/ui/clean-minimal-sign-in.js";
 import { fmtDateTime } from "./format.js";
 import { useStreamStatus, useToasts } from "./live.js";
@@ -137,7 +136,7 @@ export function SitePicker({
     if (list.length && (!value || !list.some((s) => s.id === value))) onChange(list[0]!.id);
   }, [list, value, onChange]);
   return (
-    <select className="select" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
+    <select className="select" aria-label="Site" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
       {list.map((s) => (
         <option key={s.id} value={s.id}>
           {s.code} · {s.name}
@@ -250,9 +249,6 @@ export function Shell({
     }
     return false;
   });
-  const phone = usePhoneLayout();
-  const compactNav = navCollapsed && !phone;
-
   const toggleNav = () => {
     setNavCollapsed((prev) => {
       const next = !prev;
@@ -280,34 +276,32 @@ export function Shell({
   const brand = (
     <div className={nav ? "brand side-brand" : "brand"}>
       <span className="brand-mark">{mark}</span>
-      {!compactNav ? (
-        <div className="brand-copy">
-          <p className="brand-name">{title}</p>
-          <p className="brand-role">{role}</p>
-        </div>
-      ) : null}
+      <div className="brand-copy">
+        <p className="brand-name">{title}</p>
+        <p className="brand-role">{role}</p>
+      </div>
     </div>
   );
   return (
     <div
       ref={shellRef}
-      className={`${tone === "floor" ? "shell theme-floor" : "shell"}${nav ? " has-nav" : ""}${nav && compactNav ? " is-nav-collapsed" : ""}`}
+      className={`${tone === "floor" ? "shell theme-floor" : "shell"}${nav ? " has-nav" : ""}${nav && navCollapsed ? " is-nav-collapsed" : ""}`}
     >
       {nav ? (
-        <aside className={`side-nav${compactNav ? " is-collapsed" : ""}`}>
+        <aside className="side-nav">
           <div className="side-brand-row">
             {brand}
             <button
               type="button"
               className="nav-collapse-btn"
               onClick={toggleNav}
-              title={compactNav ? "Expand sidebar" : "Collapse sidebar"}
-              aria-label={compactNav ? "Expand sidebar" : "Collapse sidebar"}
+              title={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-              {compactNav ? <PanelLeft className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              {navCollapsed ? <PanelLeft className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </button>
           </div>
-          <nav>
+          <nav aria-label="Main views">
             {nav.map((item) => {
               const Icon = item.icon;
               return (
@@ -316,10 +310,12 @@ export function Shell({
                   type="button"
                   className={`nav-item${item.id === navValue ? " is-on" : ""}`}
                   onClick={() => onNav?.(item.id)}
-                  title={compactNav ? item.label : undefined}
+                  title={navCollapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  aria-current={item.id === navValue ? "page" : undefined}
                 >
                   {Icon ? <Icon className="nav-item-icon" /> : null}
-                  {!compactNav ? <span className="nav-item-label">{item.label}</span> : null}
+                  <span className="nav-item-label">{item.label}</span>
                 </button>
               );
             })}
@@ -327,14 +323,12 @@ export function Shell({
           <div className="nav-spacer" />
           {onSwitchRole ? (
             <div className="nav-footer">
-              <div className="nav-user-info" title={compactNav ? `${actorName} (${role})` : undefined}>
+              <div className="nav-user-info" title={`${actorName} (${role})`}>
                 <div className="nav-user-avatar">{initials}</div>
-                {!compactNav ? (
-                  <div className="nav-user-meta">
-                    <span className="nav-user-name">{actorName}</span>
-                    <span className="nav-user-role">{role}</span>
-                  </div>
-                ) : null}
+                <div className="nav-user-meta">
+                  <span className="nav-user-name">{actorName}</span>
+                  <span className="nav-user-role">{role}</span>
+                </div>
               </div>
               <button
                 className="nav-logout-btn"
@@ -355,7 +349,7 @@ export function Shell({
         ) : (
           brand
         )}
-        <div className="topbar-center">{nav ? null : center}</div>
+        {!nav && center ? <div className="topbar-center">{center}</div> : null}
         <div className="topbar-right">
           {right}
           {!nav && onSwitchRole ? (
@@ -376,8 +370,16 @@ export function Shell({
 
 export type AppRoleId = "tower" | "gate" | "warehouse" | "driver";
 
-export function LoginPage({ onSubmit }: { onSubmit: (username: string, password: string) => Promise<void> }) {
-  return <SignIn2 onSubmit={onSubmit} />;
+export function LoginPage({
+  onSubmit,
+  onRegister,
+  defaultRole = "driver",
+}: {
+  onSubmit: (username: string, password: string) => Promise<void>;
+  onRegister?: (input: RegisterInput) => Promise<void>;
+  defaultRole?: AppRoleId;
+}) {
+  return <SignIn2 onSubmit={onSubmit} onRegister={onRegister} defaultRole={defaultRole} />;
 }
 
 export function Toasts() {
@@ -452,7 +454,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={wide ? { width: "min(94vw, 960px)", maxWidth: 960 } : undefined}
+        style={wide ? { width: "min(100%, 960px)" } : undefined}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <header className="modal-head">

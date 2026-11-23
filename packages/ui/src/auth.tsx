@@ -1,4 +1,4 @@
-import type { AppRoleId, LoginResponse, SessionUser } from "@corelogistics/contracts";
+import type { AppRoleId, LoginResponse, RegisterInput, SessionUser } from "@corelogistics/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { api, clearSession, setActor } from "./api.js";
 import { closeSource } from "./live.js";
@@ -9,9 +9,6 @@ const ROLE_ROUTING = (import.meta as { env?: { VITE_ROLE_ROUTING?: string } }).e
 
 const DEMO_LOGIN_ENABLED =
   import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === "1";
-
-/** Cleared on sign-out so the phone notice shows again at the next login. */
-export const DESK_NOTICE_KEY = "corelogistics:desk-notice";
 
 export const DEMO_ACCOUNTS = DEMO_LOGIN_ENABLED
   ? [
@@ -96,6 +93,19 @@ export function useAuth(home: AppRoleId) {
     [home],
   );
 
+  const register = useCallback(
+    async (input: RegisterInput) => {
+      const res = await api.post<LoginResponse>("/auth/register", input);
+      setActor(res.user.name);
+      if (res.user.role !== home) {
+        goToRole(res.user.role);
+        return;
+      }
+      setUser(res.user);
+    },
+    [home],
+  );
+
   const signOut = useCallback(async () => {
     try {
       await api.post("/auth/logout");
@@ -105,9 +115,8 @@ export function useAuth(home: AppRoleId) {
     closeSource();
     clearSession();
     setActor("");
-    sessionStorage.removeItem(DESK_NOTICE_KEY);
     setUser(null);
   }, []);
 
-  return { user, ready, signIn, signOut };
+  return { user, ready, signIn, register, signOut };
 }
