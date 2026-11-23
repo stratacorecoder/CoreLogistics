@@ -1,8 +1,12 @@
 import type { AppRoleId, RegisterInput } from "@corelogistics/contracts";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
 import { ChevronDown, Eye, EyeOff, Lock, Phone, ShieldCheck, User, UserPlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { DEMO_ACCOUNTS } from "../../auth.js";
 import { useSignInMotion } from "../../motion.js";
+
+gsap.registerPlugin(useGSAP);
 
 const PRIMARY_IDS = ["ava", "rico", "mina", "jose"];
 const PRIMARY = DEMO_ACCOUNTS.filter((a) => PRIMARY_IDS.includes(a.username));
@@ -36,7 +40,35 @@ export function SignIn2({
   const [regConfirm, setRegConfirm] = useState("");
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const firstRenderRef = useRef(true);
   useSignInMotion(stageRef);
+
+  useGSAP(
+    () => {
+      if (firstRenderRef.current) {
+        firstRenderRef.current = false;
+        return;
+      }
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".signin-form .signin-field, .signin-form .signin-submit, .signin-stations", {
+          y: 10,
+          autoAlpha: 0,
+          duration: 0.22,
+          stagger: 0.03,
+          ease: "power2.out",
+          clearProps: "all",
+        });
+        gsap.fromTo(
+          ".signin-mode-tab.is-on",
+          { scale: 0.96 },
+          { scale: 1, duration: 0.18, ease: "power2.out", clearProps: "transform" },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: stageRef, dependencies: [mode] },
+  );
 
   const switchMode = (next: "signin" | "register") => {
     setMode(next);
