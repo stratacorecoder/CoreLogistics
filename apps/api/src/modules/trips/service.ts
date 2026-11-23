@@ -1,6 +1,7 @@
 import {
   ON_TIME_TOLERANCE_MINUTES,
   TripInputSchema,
+  TripLocationInputSchema,
   TripPatchSchema,
   TripQuerySchema,
   type Trip,
@@ -637,4 +638,33 @@ export function getTripWaybill(id: string): Waybill {
     proofPhotos,
     generatedAt: new Date().toISOString(),
   };
+}
+
+export function updateTripLocation(
+  id: string,
+  input: z.output<typeof TripLocationInputSchema>,
+  ctx: Ctx,
+): { ok: true; lat: number; lng: number; updatedAt: string } {
+  return tx(() => {
+    const trip = getTrip(id);
+    const when = ctx.occurredAt ?? new Date().toISOString();
+    if (trip.vehicleId) {
+      run("UPDATE vehicles SET last_lat = ?, last_lng = ?, last_seen_at = ? WHERE id = ?", [
+        input.lat,
+        input.lng,
+        when,
+        trip.vehicleId,
+      ]);
+    }
+    emit(ctx, {
+      type: "vehicle.position",
+      tripId: trip.id,
+      siteId: trip.destinationSiteId,
+      vehicleId: trip.vehicleId,
+      driverId: trip.driverId,
+      message: `${trip.code} GPS updated`,
+      payload: { lat: input.lat, lng: input.lng },
+    });
+    return { ok: true, lat: input.lat, lng: input.lng, updatedAt: when };
+  });
 }

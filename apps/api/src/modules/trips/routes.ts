@@ -4,6 +4,7 @@ import {
   TripCompleteInputSchema,
   TripInputSchema,
   TripIssueInputSchema,
+  TripLocationInputSchema,
   TripPatchSchema,
   TripQuerySchema,
   TripSchema,
@@ -29,6 +30,7 @@ import {
   reportIssue,
   stopEvent,
   updateTrip,
+  updateTripLocation,
 } from "./service.js";
 
 function signedDriver(req: FastifyRequest) {
@@ -130,6 +132,24 @@ export default async function tripRoutes(app: FastifyInstance) {
     async (req) => {
       assertAssignedDriver(req, req.params.id);
       return reportIssue(req.params.id, req.body, ctxOf(req));
+    },
+  );
+  r.post(
+    "/trips/:id/location",
+    {
+      schema: {
+        tags,
+        summary: "Update live GPS coordinates for the trip's assigned vehicle",
+        params: IdParamsSchema,
+        body: TripLocationInputSchema,
+        response: {
+          200: z.object({ ok: z.boolean(), lat: z.number(), lng: z.number(), updatedAt: z.string() }),
+        },
+      },
+    },
+    async (req) => {
+      assertAssignedDriver(req, req.params.id);
+      return updateTripLocation(req.params.id, req.body, ctxOf(req));
     },
   );
   r.get(

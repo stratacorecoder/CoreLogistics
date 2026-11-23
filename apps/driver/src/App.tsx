@@ -1176,8 +1176,19 @@ function ActiveTripWorkspace({
   const metrics = useRouteMetrics(trip, driver, refs, now);
   const [reporting, setReporting] = useState(false);
   const [livePos, setLivePos] = useState<[number, number] | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsRetrySeq, setGpsRetrySeq] = useState(0);
+  const lastPingAtRef = useRef<number>(0);
 
+  const onRoad = trip.status === "in_transit";
   const isNavigating = navState !== "off";
+  const shouldWatchGps = isNavigating || onRoad;
+
+  useEffect(() => {
+    if (onRoad && navState === "off") {
+      onChangeNavState("minimized");
+    }
+  }, [onRoad, navState, onChangeNavState]);
 
   useGSAP(
     () => {
@@ -1199,14 +1210,28 @@ function ActiveTripWorkspace({
   );
 
   useEffect(() => {
-    if (!isNavigating || typeof navigator === "undefined" || !navigator.geolocation) return;
+    if (!shouldWatchGps || typeof navigator === "undefined" || !navigator.geolocation) return;
     const watchId = navigator.geolocation.watchPosition(
-      (pos) => setLivePos([pos.coords.latitude, pos.coords.longitude]),
-      () => {},
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setGpsError(null);
+        setLivePos([lat, lng]);
+        const nowMs = Date.now();
+        if (nowMs - lastPingAtRef.current >= 6000) {
+          lastPingAtRef.current = nowMs;
+          void api.post(`/trips/${trip.id}/location`, { lat, lng }).catch(() => {});
+        }
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError("Location & maps are required while on the road. Enable GPS access.");
+        }
+      },
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 10_000 },
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [isNavigating]);
+  }, [shouldWatchGps, trip.id, gpsRetrySeq]);
 
   const veh = trip.vehicleId ? refs.vehicleById.get(trip.vehicleId) : undefined;
   const navOrigin: [number, number] | null = livePos
@@ -1306,6 +1331,18 @@ function ActiveTripWorkspace({
               <DriverHeader driver={driver} />
               <NudgeBanner role="driver" driverId={driver.id} />
               <ErrorNote error={error} />
+              {onRoad && gpsError ? (
+                <section className="drv-callout" role="alert" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <span><strong>GPS required:</strong> {gpsError}</span>
+                  <button
+                    type="button"
+                    className="drv-signout-btn"
+                    onClick={() => setGpsRetrySeq((s) => s + 1)}
+                  >
+                    Retry GPS
+                  </button>
+                </section>
+              ) : null}
 
               {navState === "minimized" ? (
                 <div className="drv-phone-only">

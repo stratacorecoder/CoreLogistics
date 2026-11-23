@@ -52,7 +52,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5183",
 ];
 
-const DRIVER_TRIP_ACTION_RE = /^\/trips\/([^/]+)\/(?:depart|arrive|complete|issues|stops\/[^/]+\/(?:arrive|depart))$/;
+const DRIVER_TRIP_ACTION_RE = /^\/trips\/([^/]+)\/(?:depart|arrive|complete|issues|location|stops\/[^/]+\/(?:arrive|depart))$/;
 
 export function allowedOrigin(origin?: string): string | undefined {
   if (!origin) return undefined;

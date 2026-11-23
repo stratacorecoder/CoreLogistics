@@ -126,6 +126,12 @@ export const TripIssueInputSchema = z.object({
 });
 export type TripIssueInput = z.input<typeof TripIssueInputSchema>;
 
+export const TripLocationInputSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export type TripLocationInput = z.input<typeof TripLocationInputSchema>;
+
 export const TripStopParamsSchema = z.object({ id: IdSchema, stopId: IdSchema });
 
 export const TripCompleteInputSchema = z.object({

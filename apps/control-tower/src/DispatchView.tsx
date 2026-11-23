@@ -50,6 +50,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NewSiteModal } from "./NewSiteModal";
 
@@ -360,7 +362,14 @@ export function DispatchView({
                                 </div>
                                 <div className="resource-row">
                                   <User size={12} className="resource-icon" />
-                                  <span className="resource-val">{refs.driverName(t.driverId)}</span>
+                                  <span className="resource-val">
+                                    {refs.driverName(t.driverId)}
+                                    {(t.status === "in_transit" || t.status === "dispatched") &&
+                                    t.vehicleId &&
+                                    refs.vehicleById.get(t.vehicleId)?.lastLat != null ? (
+                                      <span className="muted small"> · Live GPS</span>
+                                    ) : null}
+                                  </span>
                                 </div>
                               </div>
                             )}
@@ -495,6 +504,153 @@ function AssetSelects({
   );
 }
 
+function TripLiveMap({ trip, refs }: { trip: Trip; refs: Refs }) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+
+  const origin = refs.siteById.get(trip.originSiteId);
+  const dest = refs.siteById.get(trip.destinationSiteId);
+  const veh = trip.vehicleId ? refs.vehicleById.get(trip.vehicleId) : undefined;
+  const hasGps = veh?.lastLat != null && veh?.lastLng != null;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || mapRef.current) return;
+    let disposed = false;
+    const map = L.map(host, {
+      center: [dest?.lat ?? 14.55, dest?.lng ?? 121.02],
+      zoom: 11,
+      zoomControl: true,
+      attributionControl: true,
+    });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+      maxZoom: 19,
+    }).addTo(map);
+    const group = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerRef.current = group;
+
+    const ro = new ResizeObserver((entries) => {
+      if (disposed) return;
+      const rect = entries[0]?.contentRect;
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      map.invalidateSize({ animate: false });
+    });
+    ro.observe(host);
+
+    return () => {
+      disposed = true;
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerRef.current;
+    const host = hostRef.current;
+    if (!map || !group || !host || host.clientWidth === 0) return;
+    group.clearLayers();
+
+    const points: [number, number][] = [];
+    if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+      points.push([origin.lat, origin.lng]);
+      L.circleMarker([origin.lat, origin.lng], {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#16a34a",
+        fillOpacity: 1,
+      })
+        .bindTooltip(`${origin.code} · ${origin.name}`, { direction: "top" })
+        .addTo(group);
+    }
+    for (const s of trip.stops) {
+      const stopSite = refs.siteById.get(s.siteId);
+      if (stopSite && Number.isFinite(stopSite.lat) && Number.isFinite(stopSite.lng)) {
+        points.push([stopSite.lat, stopSite.lng]);
+        L.circleMarker([stopSite.lat, stopSite.lng], {
+          radius: 6,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: "#0066cc",
+          fillOpacity: 1,
+        })
+          .bindTooltip(`${stopSite.code} · ${stopSite.name}`, { direction: "top" })
+          .addTo(group);
+      }
+    }
+    if (dest && Number.isFinite(dest.lat) && Number.isFinite(dest.lng)) {
+      points.push([dest.lat, dest.lng]);
+      L.circle([dest.lat, dest.lng], {
+        radius: dest.geofenceM,
+        color: "#0066cc",
+        weight: 1.5,
+        dashArray: "4 4",
+        fillColor: "#0066cc",
+        fillOpacity: 0.12,
+      }).addTo(group);
+      L.circleMarker([dest.lat, dest.lng], {
+        radius: 8,
+        color: "#0066cc",
+        weight: 3,
+        fillColor: "#ffffff",
+        fillOpacity: 1,
+      })
+        .bindTooltip(`${dest.code} · ${dest.name}`, { direction: "top" })
+        .addTo(group);
+    }
+
+    if (points.length >= 2) {
+      L.polyline(points, { color: "#0066cc", weight: 3.5, opacity: 0.75, dashArray: trip.status === "dispatched" ? "6 6" : undefined }).addTo(group);
+    }
+
+    if (hasGps && veh.lastLat != null && veh.lastLng != null) {
+      const gpsPt: [number, number] = [veh.lastLat, veh.lastLng];
+      points.push(gpsPt);
+      L.marker(gpsPt, {
+        icon: L.divIcon({
+          className: "leaflet-cl-reset",
+          html: `<div class="net-truck-pin${trip.delayed ? " is-delayed" : ""} is-selected">
+            <span class="net-truck-dot"></span>
+            <span class="net-truck-plate">${veh.plate}</span>
+            <span class="net-truck-tag">${refs.driverName(trip.driverId)}</span>
+          </div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
+        zIndexOffset: 900,
+      }).addTo(group);
+    }
+
+    if (points.length >= 2) {
+      map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 14, animate: false });
+    } else if (points.length === 1) {
+      map.setView(points[0]!, 13, { animate: false });
+    }
+  }, [trip, origin, dest, veh?.lastLat, veh?.lastLng, hasGps, refs]);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div className="row-between">
+        <span className="small strong">Live Driver Location</span>
+        <span className="small muted">
+          {hasGps && veh
+            ? `${veh.lastLat!.toFixed(4)}, ${veh.lastLng!.toFixed(4)} · ${fromNow(veh.lastSeenAt)}`
+            : "Awaiting live GPS ping from driver"}
+        </span>
+      </div>
+      <div style={{ height: 220, borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}>
+        <div ref={hostRef} style={{ width: "100%", height: "100%" }} aria-label="Live driver location map" />
+      </div>
+    </div>
+  );
+}
+
 function TripModal({ trip, refs, onClose }: { trip: Trip; refs: Refs; onClose: () => void }) {
   const events = useApi<EventRecord[]>(`/trips/${trip.id}/events`, { live: (e) => e.tripId === trip.id });
   const { busy, run } = useAction();
@@ -536,6 +692,9 @@ function TripModal({ trip, refs, onClose }: { trip: Trip; refs: Refs; onClose: (
         </div>
       </div>
       <JourneyRibbon stages={buildTripJourney(trip, events.data ?? [], refs)} />
+      {trip.status === "dispatched" || trip.status === "in_transit" || trip.status === "arrived" ? (
+        <TripLiveMap trip={trip} refs={refs} />
+      ) : null}
       <dl className="kv">
         <dt>Route</dt>
         <dd>
