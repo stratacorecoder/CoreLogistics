@@ -15,6 +15,7 @@
     "dev:gate": "npm run dev -w @corelogistics/gate",
     "dev:warehouse": "npm run dev -w @corelogistics/warehouse",
     "dev:driver": "npm run dev -w @corelogistics/driver",
+    "dev:landing": "npm run dev -w @corelogistics/landing",
     "db:reset": "npm run db:reset -w @corelogistics/api",
     "openapi": "npm run openapi -w @corelogistics/api",
     "test": "npm run test --workspaces --if-present",

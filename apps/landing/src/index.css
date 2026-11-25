@@ -1,0 +1,350 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --color-background: var(--cl-bg);
+  --color-foreground: var(--cl-ink);
+  --color-muted-foreground: var(--cl-ink-soft);
+  --color-accent-blue: var(--cl-blue);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* CoreLogistics DESIGN.md tokens — light default with dark fallback */
+  --cl-bg: #eaf1fb;
+  --cl-surface: rgba(255, 255, 255, 0.72);
+  --cl-surface-strong: rgba(255, 255, 255, 0.88);
+  --cl-surface-subtle: rgba(255, 255, 255, 0.48);
+  --cl-border: rgba(15, 23, 42, 0.1);
+  --cl-border-strong: rgba(15, 23, 42, 0.18);
+  --cl-highlight: rgba(255, 255, 255, 0.82);
+
+  --cl-ink: #0f172a;
+  --cl-ink-soft: #475569;
+  --cl-blue: #0066cc;
+  --cl-blue-bright: #007aff;
+  --cl-green: #157a34;
+  --cl-green-bright: #34c759;
+  --cl-orange: #9a4d00;
+  --cl-orange-bright: #ff9500;
+  --cl-red: #d70015;
+  --cl-purple: #5856d6;
+  --cl-teal: #0e7490;
+
+  --cl-mesh-1: #e0eafc;
+  --cl-mesh-2: #cfdef3;
+  --cl-mesh-3: #f3e7e9;
+  --cl-mesh-4: #dff4ee;
+
+  --cl-shadow-sm: 0 4px 16px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --cl-shadow-md: 0 20px 44px -16px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --cl-shadow-lg: 0 32px 72px -20px rgba(15, 23, 42, 0.2), 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+
+  --cl-error-bg: rgba(215, 0, 21, 0.08);
+  --cl-error-ink: #b91c1c;
+  --cl-valid-ink: #157a34;
+
+  @media (prefers-color-scheme: dark) {
+    --cl-bg: #070c18;
+    --cl-surface: rgba(15, 23, 42, 0.66);
+    --cl-surface-strong: rgba(15, 23, 42, 0.84);
+    --cl-surface-subtle: rgba(15, 23, 42, 0.44);
+    --cl-border: rgba(226, 232, 240, 0.12);
+    --cl-border-strong: rgba(226, 232, 240, 0.22);
+    --cl-highlight: rgba(255, 255, 255, 0.09);
+
+    --cl-ink: #f1f5f9;
+    --cl-ink-soft: #94a3b8;
+    --cl-blue: #4da3ff;
+    --cl-blue-bright: #3b82f6;
+    --cl-green: #4ade80;
+    --cl-orange: #fbbf24;
+    --cl-red: #f87171;
+    --cl-purple: #a5b4fc;
+    --cl-teal: #5eead4;
+
+    --cl-mesh-1: #0b162c;
+    --cl-mesh-2: #0f213d;
+    --cl-mesh-3: #1b1730;
+    --cl-mesh-4: #092128;
+
+    --cl-shadow-sm: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+    --cl-shadow-md: 0 24px 54px -16px rgba(0, 0, 0, 0.65);
+    --cl-shadow-lg: 0 36px 84px -20px rgba(0, 0, 0, 0.8);
+
+    --cl-error-bg: rgba(248, 113, 113, 0.12);
+    --cl-error-ink: #fca5a5;
+    --cl-valid-ink: #4ade80;
+  }
+
+  /* Explicit color-scheme override reflected from <meta name="color-scheme"> */
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+    --cl-bg: #eaf1fb;
+    --cl-surface: rgba(255, 255, 255, 0.72);
+    --cl-surface-strong: rgba(255, 255, 255, 0.88);
+    --cl-surface-subtle: rgba(255, 255, 255, 0.48);
+    --cl-border: rgba(15, 23, 42, 0.1);
+    --cl-border-strong: rgba(15, 23, 42, 0.18);
+    --cl-highlight: rgba(255, 255, 255, 0.82);
+
+    --cl-ink: #0f172a;
+    --cl-ink-soft: #475569;
+    --cl-blue: #0066cc;
+    --cl-blue-bright: #007aff;
+    --cl-green: #157a34;
+    --cl-orange: #9a4d00;
+    --cl-red: #d70015;
+    --cl-purple: #5856d6;
+    --cl-teal: #0e7490;
+
+    --cl-mesh-1: #e0eafc;
+    --cl-mesh-2: #cfdef3;
+    --cl-mesh-3: #f3e7e9;
+    --cl-mesh-4: #dff4ee;
+
+    --cl-shadow-sm: 0 4px 16px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+    --cl-shadow-md: 0 20px 44px -16px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+    --cl-shadow-lg: 0 32px 72px -20px rgba(15, 23, 42, 0.2), 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+
+    --cl-error-bg: rgba(215, 0, 21, 0.08);
+    --cl-error-ink: #b91c1c;
+    --cl-valid-ink: #157a34;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+    --cl-bg: #070c18;
+    --cl-surface: rgba(15, 23, 42, 0.66);
+    --cl-surface-strong: rgba(15, 23, 42, 0.84);
+    --cl-surface-subtle: rgba(15, 23, 42, 0.44);
+    --cl-border: rgba(226, 232, 240, 0.12);
+    --cl-border-strong: rgba(226, 232, 240, 0.22);
+    --cl-highlight: rgba(255, 255, 255, 0.09);
+
+    --cl-ink: #f1f5f9;
+    --cl-ink-soft: #94a3b8;
+    --cl-blue: #4da3ff;
+    --cl-blue-bright: #3b82f6;
+    --cl-green: #4ade80;
+    --cl-orange: #fbbf24;
+    --cl-red: #f87171;
+    --cl-purple: #a5b4fc;
+    --cl-teal: #5eead4;
+
+    --cl-mesh-1: #0b162c;
+    --cl-mesh-2: #0f213d;
+    --cl-mesh-3: #1b1730;
+    --cl-mesh-4: #092128;
+
+    --cl-shadow-sm: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+    --cl-shadow-md: 0 24px 54px -16px rgba(0, 0, 0, 0.65);
+    --cl-shadow-lg: 0 36px 84px -20px rgba(0, 0, 0, 0.8);
+
+    --cl-error-bg: rgba(248, 113, 113, 0.12);
+    --cl-error-ink: #fca5a5;
+    --cl-valid-ink: #4ade80;
+  }
+
+  accent-color: var(--cl-blue);
+  caret-color: var(--cl-blue);
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--cl-border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--cl-bg);
+  color: var(--cl-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Browser surfaces themed to CoreLogistics palette */
+::selection {
+  background-color: color-mix(in srgb, var(--cl-blue) 22%, transparent);
+  color: var(--cl-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--cl-blue);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+/* CoreLogistics Ambient Mesh Background */
+.ambient-mesh {
+  background-color: var(--cl-bg);
+  background-image:
+    radial-gradient(at 14% 12%, var(--cl-mesh-1) 0px, transparent 52%),
+    radial-gradient(at 86% 18%, var(--cl-mesh-2) 0px, transparent 48%),
+    radial-gradient(at 78% 82%, var(--cl-mesh-3) 0px, transparent 52%),
+    radial-gradient(at 16% 84%, var(--cl-mesh-4) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+/* Frosted Liquid Glass surfaces (DESIGN.md) */
+.glass-panel {
+  background: var(--cl-surface);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-md), inset 0 1px 0 var(--cl-highlight);
+}
+
+.glass-strong {
+  background: var(--cl-surface-strong);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-sm), inset 0 1px 0 var(--cl-highlight);
+}
+
+.glass-subtle {
+  background: var(--cl-surface-subtle);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--cl-border);
+}
+
+.data-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Primary & Secondary CoreLogistics buttons */
+.cl-btn-primary {
+  background: linear-gradient(180deg, #0a74e0 0%, #0066cc 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow:
+    0 10px 24px -8px rgba(0, 102, 204, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.cl-btn-primary:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    0 14px 30px -8px rgba(0, 102, 204, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.cl-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.cl-btn-ghost {
+  background: var(--cl-surface-strong);
+  color: var(--cl-ink);
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: var(--cl-shadow-sm), inset 0 1px 0 var(--cl-highlight);
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.cl-btn-ghost:hover {
+  border-color: var(--cl-blue);
+}
+
+.cl-btn-ghost:active {
+  transform: scale(0.98);
+}
+
+/* Form validation after interaction (modern-web-guidance: validate-input-after-interaction) */
+.cl-input {
+  background: var(--cl-surface-strong);
+  color: var(--cl-ink);
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 12px;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cl-input::placeholder {
+  color: var(--cl-ink-soft);
+  opacity: 0.82;
+}
+
+.cl-input:focus {
+  outline: none;
+  border-color: var(--cl-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-blue) 18%, transparent);
+}
+
+.cl-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--cl-error-ink);
+  background-color: var(--cl-error-bg);
+}
+
+.cl-input:is(:user-valid, .user-valid-fallback) {
+  border-color: var(--cl-valid-ink);
+}
+
+.cl-error-msg {
+  display: none;
+  color: var(--cl-error-ink);
+  font-size: 0.84rem;
+  margin-top: 0.35rem;
+}
+
+.cl-input:is(:user-invalid, .user-invalid-fallback) + .cl-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Visually hidden helper for live announcements & theme labels */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Pure CSS theme-branching for light/dark media & toggle icons (no JS class required) */
+.theme-show-when-dark {
+  display: none;
+}
+.theme-show-when-light {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-show-when-dark {
+    display: block;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-show-when-light {
+    display: none;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-show-when-dark {
+  display: block;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-show-when-light {
+  display: none;
+}
