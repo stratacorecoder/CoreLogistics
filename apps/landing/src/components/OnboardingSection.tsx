@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { flowIn, scrubEach, useScrollReveal } from "@/lib/motion";
 
 const ONBOARDING_STAGES = [
   {
@@ -23,15 +24,30 @@ const ONBOARDING_STAGES = [
   },
 ] as const;
 
+function revealOnboarding(root: HTMLElement) {
+  const head = root.querySelector("[data-reveal='head']");
+  if (head) flowIn(head, {}, { drift: 3 });
+
+  const steps = root.querySelector("[data-reveal='steps']");
+  if (steps) {
+    scrubEach(steps.querySelectorAll("[data-reveal='step']"), { y: 60 });
+    // Each step number grows into place as its card arrives.
+    scrubEach(steps.querySelectorAll("[data-reveal='pill']"), { y: 0, scale: 0.5 }, { start: 84, end: 62 });
+  }
+}
+
 export function OnboardingSection() {
+  const sectionRef = useScrollReveal<HTMLElement>(revealOnboarding);
+
   return (
     <section
+      ref={sectionRef}
       id="onboarding"
       aria-labelledby="onboarding-heading"
       className="relative scroll-mt-24 py-20 sm:py-28 px-4 sm:px-6"
     >
       <div className="max-w-6xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <div data-reveal="head" className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <h2
               id="onboarding-heading"
@@ -54,14 +70,15 @@ export function OnboardingSection() {
           </a>
         </div>
 
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
+        <ol data-reveal="steps" className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
           {ONBOARDING_STAGES.map((stage) => (
             <li
               key={stage.step}
+              data-reveal="step"
               className="glass-panel rounded-[20px] p-6 flex flex-col justify-between"
             >
               <div>
-                <span className="data-mono inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-[color-mix(in_srgb,var(--cl-blue)_14%,transparent)] text-[var(--cl-blue)] text-sm font-bold mb-5">
+                <span data-reveal="pill" className="data-mono inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-[color-mix(in_srgb,var(--cl-blue)_14%,transparent)] text-[var(--cl-blue)] text-sm font-bold mb-5">
                   {stage.step}
                 </span>
                 <h3 className="text-lg font-bold tracking-[-0.02em] text-foreground">

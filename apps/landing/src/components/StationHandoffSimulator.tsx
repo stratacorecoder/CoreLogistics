@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   Truck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { flowIn, scrubEach, useScrollReveal } from "@/lib/motion";
 
 type StationId = "tower" | "gate" | "warehouse" | "driver";
 
@@ -166,7 +168,54 @@ function toneClasses(tone: StationStep["telemetry"]["statusTone"]): string {
   }
 }
 
+const BURST_COLORS = ["var(--cl-green)", "var(--cl-blue)", "var(--cl-orange)", "var(--cl-purple)"];
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Palette-coloured particles that fly out of `layer` and fade. Each one removes itself when done.
+function burst(layer: HTMLElement, count: number) {
+  for (let i = 0; i < count; i++) {
+    const particle = document.createElement("span");
+    particle.className = "absolute left-1/2 top-1/2 h-2 w-2 rounded-full";
+    particle.style.marginLeft = "-4px";
+    particle.style.marginTop = "-4px";
+    particle.style.background = BURST_COLORS[i % BURST_COLORS.length];
+    layer.appendChild(particle);
+
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const distance = 70 + Math.random() * 60;
+    gsap.fromTo(
+      particle,
+      { x: 0, y: 0, scale: 0.4, opacity: 1 },
+      {
+        x: Math.cos(angle) * distance,
+        y: Math.sin(angle) * distance - 20,
+        rotation: Math.random() * 360,
+        scale: 1,
+        opacity: 0,
+        duration: 1 + Math.random() * 0.4,
+        ease: "power3.out",
+        onComplete: () => particle.remove(),
+      },
+    );
+  }
+}
+
+function revealHandoff(root: HTMLElement) {
+  const head = root.querySelector("[data-reveal='head']");
+  if (head) flowIn(head, {}, { drift: 3 });
+
+  const tabs = root.querySelector("[data-reveal='tabs']");
+  if (tabs) scrubEach(tabs.querySelectorAll("[role='tab']"), { y: 28 });
+
+  const panel = root.querySelector("[data-reveal='panel']");
+  if (panel) flowIn(panel, { y: 80, scale: 0.97 }, { drift: 3 });
+}
+
 export function StationHandoffSimulator() {
+  const sectionRef = useScrollReveal<HTMLElement>(revealHandoff);
   const [activeIndex, setActiveIndex] = useState(0);
   const [completedStep, setCompletedStep] = useState(-1);
   const [towerSubView, setTowerSubView] = useState<"live" | "dispatch">("live");
@@ -184,6 +233,112 @@ export function StationHandoffSimulator() {
       ? "/captures/tower-dispatch-dark.png"
       : station.darkImg;
 
+  const progressRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const telemetryRef = useRef<HTMLDivElement>(null);
+  const eventRef = useRef<HTMLDivElement>(null);
+  const buttonLabelRef = useRef<HTMLSpanElement>(null);
+  const actionRingRef = useRef<HTMLSpanElement>(null);
+  const actionBurstRef = useRef<HTMLSpanElement>(null);
+  const closedBadgeRef = useRef<HTMLSpanElement>(null);
+  const prevActiveRef = useRef(activeIndex);
+  const prevCompletedRef = useRef(completedStep);
+  const syncedCount = Math.min(STATIONS.length, Math.max(0, completedStep + 1));
+
+  // The progress bar fills as stations sync, and empties on reset.
+  useEffect(() => {
+    if (!progressRef.current) return;
+    gsap.to(progressRef.current, {
+      scaleX: syncedCount / STATIONS.length,
+      duration: prefersReducedMotion() ? 0 : 0.8,
+      ease: "power3.out",
+      overwrite: "auto",
+    });
+  }, [syncedCount]);
+
+  // Switching stations: the capture frame settles in and the record values write in one by one.
+  useEffect(() => {
+    if (prevActiveRef.current === activeIndex) return;
+    prevActiveRef.current = activeIndex;
+    if (prefersReducedMotion()) return;
+
+    const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+    if (frameRef.current) {
+      tl.fromTo(
+        frameRef.current,
+        { opacity: 0.4, scale: 0.985 },
+        { opacity: 1, scale: 1, duration: 0.5 },
+        0,
+      );
+    }
+    if (telemetryRef.current) {
+      tl.fromTo(
+        Array.from(telemetryRef.current.children),
+        { y: 8, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, stagger: 0.06 },
+        0,
+      );
+    }
+    if (eventRef.current) {
+      tl.fromTo(eventRef.current, { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45 }, 0.15);
+    }
+  }, [activeIndex]);
+
+  // The action label refreshes whenever the station or its state changes.
+  useEffect(() => {
+    if (!buttonLabelRef.current || prefersReducedMotion()) return;
+    gsap.fromTo(
+      buttonLabelRef.current,
+      { y: 8, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.4, ease: "power2.out", overwrite: "auto" },
+    );
+  }, [activeIndex, isCurrentCompleted]);
+
+  // Forward progress only (not reset): each newly synced tab pulses and pops its check. The action
+  // throws a burst. The final station adds a bigger burst and the "all synced" badge.
+  useEffect(() => {
+    const prev = prevCompletedRef.current;
+    prevCompletedRef.current = completedStep;
+    if (completedStep <= prev || prefersReducedMotion()) return;
+
+    for (let i = prev + 1; i <= completedStep; i++) {
+      const tab = document.getElementById(`tab-${STATIONS[i].id}`);
+      const pulse = tab?.querySelector<HTMLElement>("[data-pulse]");
+      const check = tab?.querySelector<HTMLElement>("[data-sync]");
+      if (pulse) {
+        gsap.fromTo(
+          pulse,
+          { scale: 1, opacity: 0.9 },
+          { scale: 1.7, opacity: 0, duration: 0.9, ease: "power2.out", overwrite: "auto" },
+        );
+      }
+      if (check) {
+        gsap.fromTo(
+          check,
+          { scale: 0.3, rotation: -25, opacity: 0 },
+          { scale: 1, rotation: 0, opacity: 1, duration: 0.6, ease: "back.out(2.4)", overwrite: "auto" },
+        );
+      }
+    }
+
+    if (actionRingRef.current) {
+      gsap.fromTo(
+        actionRingRef.current,
+        { scale: 1, opacity: 0.9 },
+        { scale: 1.12, opacity: 0, duration: 0.8, ease: "power2.out", overwrite: "auto" },
+      );
+    }
+    if (actionBurstRef.current) burst(actionBurstRef.current, allCompleted ? 24 : 10);
+
+    if (allCompleted && closedBadgeRef.current) {
+      gsap.fromTo(
+        closedBadgeRef.current,
+        { scale: 0.6, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(2)", delay: 0.2, overwrite: "auto" },
+      );
+    }
+  }, [completedStep, allCompleted]);
+
   const handleTriggerHandoff = () => {
     const nextCompleted = Math.max(completedStep, activeIndex);
     setCompletedStep(nextCompleted);
@@ -200,12 +355,13 @@ export function StationHandoffSimulator() {
 
   return (
     <section
+      ref={sectionRef}
       id="interactive-tour"
       aria-labelledby="handoff-heading"
       className="relative scroll-mt-24 py-24 sm:py-32 px-4 sm:px-6"
     >
       <div className="max-w-6xl mx-auto">
-        <div className="max-w-3xl mb-10">
+        <div data-reveal="head" className="max-w-3xl mb-10">
           <h2
             id="handoff-heading"
             className="text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] text-foreground leading-[1.08] text-balance"
@@ -215,12 +371,13 @@ export function StationHandoffSimulator() {
           <p className="mt-4 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-[68ch]">
             Every screen below is captured directly from CoreLogistics. Step through this
             illustrative handoff walkthrough to see how an action at one station updates the shared
-            record for every other role—without exposing your live operations.
+            record for every other role, without exposing your live operations.
           </p>
         </div>
 
         {/* Station Selector Strip */}
         <div
+          data-reveal="tabs"
           role="tablist"
           aria-label="CoreLogistics operational stations"
           className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6"
@@ -248,16 +405,21 @@ export function StationHandoffSimulator() {
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span
                     className={cn(
-                      "w-8 h-8 rounded-[10px] inline-flex items-center justify-center",
+                      "relative w-8 h-8 rounded-[10px] inline-flex items-center justify-center",
                       isActive
                         ? "bg-[color-mix(in_srgb,var(--cl-blue)_15%,transparent)] text-[var(--cl-blue)]"
                         : "bg-black/5 dark:bg-white/10 text-muted-foreground",
                     )}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
+                    <span
+                      data-pulse
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-[10px] border-2 border-[var(--cl-green)] opacity-0"
+                    />
                   </span>
                   {isDone ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--cl-green)]">
+                    <span data-sync className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--cl-green)]">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       Synced
                     </span>
@@ -274,8 +436,26 @@ export function StationHandoffSimulator() {
           })}
         </div>
 
+        {/* Trip progress: fills as each station syncs */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <span className="text-xs font-semibold text-muted-foreground">Trip progress</span>
+            <span className="data-mono text-xs font-semibold text-foreground">
+              {syncedCount} of {STATIONS.length} synced
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full overflow-hidden bg-black/[0.07] dark:bg-white/[0.08]">
+            <div
+              ref={progressRef}
+              className="h-full w-full rounded-full origin-left bg-[var(--cl-green)]"
+              style={{ transform: "scaleX(0)" }}
+            />
+          </div>
+        </div>
+
         {/* Main Interactive Stage */}
         <div
+          data-reveal="panel"
           role="tabpanel"
           id={`panel-${station.id}`}
           aria-labelledby={`tab-${station.id}`}
@@ -283,7 +463,7 @@ export function StationHandoffSimulator() {
         >
           {/* Synchronized Shared Operational Record Strip (Illustrative Demo State) */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-[var(--cl-border)]">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div ref={telemetryRef} className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <div>
                 <span className="block text-[11px] font-semibold text-muted-foreground">
                   Demo Trip Record
@@ -325,14 +505,23 @@ export function StationHandoffSimulator() {
             </div>
 
             {allCompleted && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="cl-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                Reset Walkthrough
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  ref={closedBadgeRef}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-[var(--cl-green)] bg-[color-mix(in_srgb,var(--cl-green)_14%,transparent)]"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  All {STATIONS.length} stations synced
+                </span>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="cl-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Reset Walkthrough
+                </button>
+              </div>
             )}
           </div>
 
@@ -374,7 +563,10 @@ export function StationHandoffSimulator() {
                 )}
               </div>
 
-              <div className="relative rounded-[16px] overflow-hidden border border-[var(--cl-border-strong)] shadow-lg bg-slate-950/5">
+              <div
+                ref={frameRef}
+                className="relative rounded-[16px] overflow-hidden border border-[var(--cl-border-strong)] shadow-lg bg-slate-950/5"
+              >
                 <img
                   src={lightSrc}
                   alt={station.alt}
@@ -395,6 +587,7 @@ export function StationHandoffSimulator() {
 
               {/* Simulated Live Event Feed Line */}
               <div
+                ref={eventRef}
                 aria-live="polite"
                 className="mt-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--cl-border)] text-xs"
               >
@@ -430,16 +623,29 @@ export function StationHandoffSimulator() {
               </div>
 
               <div className="pt-4 border-t border-[var(--cl-border)] space-y-3">
-                <button
-                  type="button"
-                  onClick={handleTriggerHandoff}
-                  className="cl-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm cursor-pointer"
-                >
-                  <span>
-                    {isCurrentCompleted ? station.completedActionLabel : station.actionLabel}
-                  </span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+                <div className="relative w-full">
+                  <button
+                    type="button"
+                    onClick={handleTriggerHandoff}
+                    className="cl-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm cursor-pointer"
+                  >
+                    <span ref={buttonLabelRef}>
+                      {isCurrentCompleted ? station.completedActionLabel : station.actionLabel}
+                    </span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  {/* Ring and burst layers sit over the button and never take clicks */}
+                  <span
+                    ref={actionRingRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[var(--cl-green)] opacity-0"
+                  />
+                  <span
+                    ref={actionBurstRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                  />
+                </div>
                 <p className="text-xs text-muted-foreground text-center">
                   Simulated preview only. Live deployments are provisioned per client after
                   consultation.

@@ -2,6 +2,7 @@ import { CinematicHero } from "@/components/ui/cinematic-landing-hero";
 import { LandingNav } from "@/components/LandingNav";
 import { StationHandoffSimulator } from "@/components/StationHandoffSimulator";
 import { SpatialFeaturesShowcase } from "@/components/SpatialFeaturesShowcase";
+import { CopilotSection } from "@/components/CopilotSection";
 import { OnboardingSection } from "@/components/OnboardingSection";
 import { ConsultationSection } from "@/components/ConsultationSection";
 import { LandingFooter } from "@/components/LandingFooter";
@@ -22,6 +23,7 @@ export function App() {
         <CinematicHero />
         <StationHandoffSimulator />
         <SpatialFeaturesShowcase />
+        <CopilotSection />
         <OnboardingSection />
         <ConsultationSection />
       </main>

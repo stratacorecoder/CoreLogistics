@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "#interactive-tour", id: "interactive-tour", label: "How It Interacts" },
   { href: "#spatial-tools", id: "spatial-tools", label: "3D & DVR" },
+  { href: "#copilot", id: "copilot", label: "Copilot" },
   { href: "#onboarding", id: "onboarding", label: "Onboarding" },
   { href: "#consultation", id: "consultation", label: "Consultation" },
 ] as const;

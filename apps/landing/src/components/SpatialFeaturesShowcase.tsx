@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
 import {
   Box,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { flowIn, scrubEach, scrubIn, useScrollReveal } from "@/lib/motion";
 
 type SpatialTabId = "3d" | "dvr" | "designer";
 
@@ -176,7 +178,7 @@ const TABS: readonly {
     name: "3D Site Twin",
     tagline: "Interactive Three.js yard & dock view",
     description:
-      "Orbit your distribution yard in real time, inspect occupied trailers and racks, and switch between Iso, Yard, Racks, and Top camera angles—driven directly by live site state.",
+      "Orbit your distribution yard in real time, inspect occupied trailers and racks, and switch between Iso, Yard, Racks, and Top camera angles, driven directly by live site state.",
     icon: Box,
     accent: "var(--cl-blue)",
     points: [
@@ -190,7 +192,7 @@ const TABS: readonly {
     name: "DVR Replay",
     tagline: "Rewind operational history on the map",
     description:
-      "Scrub backward through any shift at 1x, 4x, or 10x directly on the site map—turning every check-in, slot change, and dock turn into an auditable visual timeline.",
+      "Scrub backward through any shift at 1x, 4x, or 10x directly on the site map, turning every check-in, slot change, and dock turn into an auditable visual timeline.",
     icon: History,
     accent: "var(--cl-orange)",
     points: [
@@ -204,7 +206,7 @@ const TABS: readonly {
     name: "Site Designer",
     tagline: "Model your physical depot without code",
     description:
-      "Paint gates, dock doors, yard slots, staging lanes, offices, and storage racks onto your site grid—with Ambient, Bulky, Cold chain, and Hazmat zones synced across all apps.",
+      "Paint gates, dock doors, yard slots, staging lanes, offices, and storage racks onto your site grid, with Ambient, Bulky, Cold chain, and Hazmat zones synced across all apps.",
     icon: LayoutGrid,
     accent: "var(--cl-purple)",
     points: [
@@ -229,22 +231,72 @@ const DVR_REASONS = [
   {
     icon: History,
     title: "Faster shift handoffs & incident audits",
-    body: "Incoming Control Tower planners can review the previous shift in seconds—understanding not just where trucks are now, but how the yard got into that state.",
+    body: "Incoming Control Tower planners can review the previous shift in seconds, seeing where trucks are now and how the yard got into that state.",
   },
 ] as const;
 
+function revealSpatial(root: HTMLElement) {
+  const head = root.querySelector("[data-reveal='head']");
+  if (head) flowIn(head, {}, { drift: 3 });
+
+  // Animate the whole tab bar, not each button: transforms on children of a scroll container
+  // make the container scroll and show a scrollbar while they settle.
+  const tabs = root.querySelector("[data-reveal='tabs']");
+  if (tabs) scrubIn(tabs, { y: 24 });
+
+  const panel = root.querySelector("[data-reveal='panel']");
+  if (panel) flowIn(panel, { y: 80 }, { drift: 3 });
+
+  const why = root.querySelector("[data-reveal='why']");
+  if (why) flowIn(why, { y: 80 }, { drift: 3 });
+
+  const reasons = root.querySelector("[data-reveal='reasons']");
+  if (reasons) scrubEach(reasons.querySelectorAll("[data-reveal='reason']"), { y: 60 });
+}
+
 export function SpatialFeaturesShowcase() {
+  const sectionRef = useScrollReveal<HTMLElement>(revealSpatial);
   const [activeId, setActiveId] = useState<SpatialTabId>("3d");
   const active = TABS.find((t) => t.id === activeId) ?? TABS[0];
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const tabRefs = useRef<Partial<Record<SpatialTabId, HTMLButtonElement | null>>>({});
+
+  // Slide one indicator between tabs instead of restyling each button.
+  // Re-measure on resize so it stays aligned when the tabs reflow.
+  useEffect(() => {
+    const list = tablistRef.current;
+    const indicator = indicatorRef.current;
+    if (!list || !indicator) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const place = (animate: boolean) => {
+      const btn = tabRefs.current[activeId];
+      if (!btn) return;
+      gsap.to(indicator, {
+        x: btn.offsetLeft,
+        width: btn.offsetWidth,
+        duration: animate && !reduce ? 0.5 : 0,
+        ease: "power3.out",
+        overwrite: "auto",
+      });
+    };
+
+    place(true);
+    const ro = new ResizeObserver(() => place(false));
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [activeId]);
 
   return (
     <section
+      ref={sectionRef}
       id="spatial-tools"
       aria-labelledby="spatial-heading"
       className="relative scroll-mt-24 py-20 sm:py-28 px-4 sm:px-6"
     >
       <div className="max-w-6xl mx-auto">
-        <div className="max-w-3xl mb-10">
+        <div data-reveal="head" className="max-w-3xl mb-10">
           <h2
             id="spatial-heading"
             className="text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] text-foreground leading-[1.08] text-balance"
@@ -253,61 +305,64 @@ export function SpatialFeaturesShowcase() {
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-[68ch]">
             Switch between isolated live recordings of our 3D Site Twin and DVR Replay, or inspect
-            how Site Designer models your physical yard—drag the timeline yourself at any time.
+            how Site Designer models your physical yard. Drag the timeline yourself at any time.
           </p>
         </div>
 
         {/* Clean 3-Tab Switcher */}
         <div
+          data-reveal="tabs"
           role="tablist"
           aria-label="Spatial intelligence features"
-          className="grid sm:grid-cols-3 gap-3 mb-6"
+          ref={tablistRef}
+          className="relative glass-strong rounded-2xl p-1.5 grid grid-cols-3 gap-1 mb-6"
         >
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = tab.id === activeId;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`spatial-tab-${tab.id}`}
-                aria-selected={isActive}
-                aria-controls={`spatial-panel-${tab.id}`}
-                onClick={() => setActiveId(tab.id)}
-                className={cn(
-                  "text-left rounded-[16px] px-4 py-3.5 transition-all cursor-pointer border",
-                  isActive
-                    ? "glass-strong border-[var(--cl-blue)] shadow-md"
-                    : "glass-subtle hover:border-[var(--cl-border-strong)]",
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: isActive
-                        ? `color-mix(in srgb, ${tab.accent} 16%, transparent)`
-                        : "color-mix(in srgb, var(--cl-ink) 6%, transparent)",
-                      color: isActive ? tab.accent : "var(--cl-ink-soft)",
-                    }}
-                  >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground m-0">{tab.name}</p>
-                    <p className="text-xs text-muted-foreground m-0 mt-0.5 truncate">
-                      {tab.tagline}
-                    </p>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+            <span
+              ref={indicatorRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-xl border transition-[background-color,border-color,box-shadow] duration-500"
+              style={{
+                backgroundColor: `color-mix(in srgb, ${active.accent} 10%, transparent)`,
+                borderColor: `color-mix(in srgb, ${active.accent} 32%, transparent)`,
+                boxShadow: `0 0 20px -10px ${active.accent}`,
+              }}
+            />
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = tab.id === activeId;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`spatial-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`spatial-panel-${tab.id}`}
+                  onClick={() => setActiveId(tab.id)}
+                  className={cn(
+                    "relative z-10 min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm text-center font-semibold leading-tight transition-colors duration-200 cursor-pointer",
+                    isActive
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
+                  )}
+                >
+                  <Icon
+                    className="w-4 h-4 shrink-0 transition-colors duration-300"
+                    style={{ color: isActive ? tab.accent : undefined }}
+                    aria-hidden="true"
+                  />
+                  <span>{tab.name}</span>
+                </button>
+              );
+            })}
         </div>
 
         {/* Unified Feature Stage */}
         <div
+          data-reveal="panel"
           role="tabpanel"
           id={`spatial-panel-${active.id}`}
           aria-labelledby={`spatial-tab-${active.id}`}
@@ -382,14 +437,14 @@ export function SpatialFeaturesShowcase() {
         </div>
 
         {/* Dedicated Explanation: Why DVR Replay Matters */}
-        <div className="mt-8 glass-panel rounded-[24px] p-6 sm:p-8">
+        <div data-reveal="why" className="mt-8 glass-panel rounded-[24px] p-6 sm:p-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-6 border-b border-[var(--cl-border)]">
             <div className="max-w-2xl">
               <h3 className="text-xl sm:text-2xl font-extrabold tracking-[-0.02em] text-foreground m-0">
                 Why DVR Replay matters for distribution sites
               </h3>
               <p className="mt-2 text-sm sm:text-[15px] text-muted-foreground leading-relaxed m-0">
-                Live dashboards tell you what is happening right now—but most yard disputes,
+                Live dashboards tell you what is happening right now, but most yard disputes,
                 detention fees, and bottleneck investigations happen hours later. DVR Replay turns
                 your site map into an instant operational flight recorder.
               </p>
@@ -405,14 +460,17 @@ export function SpatialFeaturesShowcase() {
             )}
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          {/* Three columns split by hairlines, not three boxed cards */}
+          <div data-reveal="reasons" className="grid md:grid-cols-3 gap-8">
             {DVR_REASONS.map((reason) => {
               const Icon = reason.icon;
               return (
-                <div key={reason.title} className="space-y-2.5">
-                  <div className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center bg-[color-mix(in_srgb,var(--cl-orange)_14%,transparent)] text-[var(--cl-orange)]">
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </div>
+                <div
+                  key={reason.title}
+                  data-reveal="reason"
+                  className="space-y-2.5 md:pl-7 md:first:pl-0 md:border-l md:first:border-l-0 border-[var(--cl-border)]"
+                >
+                  <Icon className="w-5 h-5 text-[var(--cl-orange)]" aria-hidden="true" />
                   <h4 className="text-base font-bold text-foreground m-0">{reason.title}</h4>
                   <p className="text-sm text-muted-foreground leading-relaxed m-0">{reason.body}</p>
                 </div>

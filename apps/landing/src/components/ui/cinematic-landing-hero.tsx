@@ -25,24 +25,6 @@ const INJECTED_STYLES = `
           #050a15;
   }
 
-  .intro-grid-dark {
-      background-size: 56px 56px;
-      background-image:
-          linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-      mask-image: radial-gradient(ellipse at center, black 10%, transparent 76%);
-      -webkit-mask-image: radial-gradient(ellipse at center, black 10%, transparent 76%);
-  }
-
-  .bg-grid-theme {
-      background-size: 60px 60px;
-      background-image:
-          linear-gradient(to right, color-mix(in srgb, var(--color-foreground) 6%, transparent) 1px, transparent 1px),
-          linear-gradient(to bottom, color-mix(in srgb, var(--color-foreground) 6%, transparent) 1px, transparent 1px);
-      mask-image: radial-gradient(ellipse at center, black 0%, transparent 72%);
-      -webkit-mask-image: radial-gradient(ellipse at center, black 0%, transparent 72%);
-  }
-
   .text-3d-matte {
       color: var(--color-foreground);
       text-shadow:
@@ -198,7 +180,7 @@ export function CinematicHero({
   cardDescription = (
     <>
       <span className="text-white font-semibold">CoreLogistics</span> connects Control Tower, Gate,
-      Warehouse, and Driver around one live site map—so every truck, dock door, and pallet stays in
+      Warehouse, and Driver around one live site map, so every truck, dock door, and pallet stays in
       sync.
     </>
   ),
@@ -333,7 +315,6 @@ export function CinematicHero({
         gsap.set(".hero-text-wrapper", { autoAlpha: 1 });
         gsap.set(".hero-headline-block", { autoAlpha: 1, y: 0, scale: 1, filter: "blur(0px)" });
         gsap.set(".text-track", { autoAlpha: 1 });
-        gsap.set(".bg-grid-theme", { autoAlpha: 0.6, scale: 1, filter: "blur(0px)" });
         gsap.set(".hero-app-left", { x: 0, y: 14, rotationY: 14, scale: 0.92, autoAlpha: 1 });
         gsap.set(".hero-app-right", { x: 0, y: 14, rotationY: -14, scale: 0.92, autoAlpha: 1 });
         gsap.set(".hero-app-center", { y: 0, scale: 1, autoAlpha: 1, filter: "blur(0px)" });
@@ -434,7 +415,7 @@ export function CinematicHero({
             0,
           )
           .to(
-            [".hero-headline-block", ".bg-grid-theme"],
+            ".hero-headline-block",
             {
               y: -48,
               scale: 0.96,
@@ -629,7 +610,6 @@ export function CinematicHero({
           aria-hidden="true"
           className="intro-video-cover fixed inset-0 z-[100] w-screen h-screen overflow-hidden flex flex-col items-center justify-center text-center px-6"
         >
-          <div className="intro-grid-dark absolute inset-0 pointer-events-none" />
           <p className="cover-line-1 gsap-reveal relative z-10 text-white text-4xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-extrabold tracking-[-0.03em] leading-[1.04] mb-2 text-balance">
             {tagline1}
           </p>
@@ -649,20 +629,28 @@ export function CinematicHero({
         style={{ perspective: "1500px" }}
         {...props}
       >
-        <div
-          className="bg-grid-theme absolute inset-0 z-0 pointer-events-none opacity-60"
-          aria-hidden="true"
-        />
-
         {/* BACKGROUND LAYER 1: Brand Title + Responsive Big Scroll-Animated 3D Multi-App Showcase */}
         <div
           className="hero-text-wrapper absolute inset-0 z-10 flex flex-col items-center justify-center text-center w-full px-4 sm:px-6 pt-24 pb-6 will-change-transform"
           style={{ perspective: "1400px" }}
         >
-          <div className="hero-headline-block max-w-3xl mx-auto z-20">
-            <h1 className="text-track gsap-reveal text-3d-matte text-4xl sm:text-6xl lg:text-[4.5rem] font-extrabold tracking-[-0.03em] leading-[1.02] text-balance">
+          <div className="hero-headline-block max-w-5xl mx-auto z-20">
+            <h1 className="text-track gsap-reveal text-3d-matte text-[clamp(2.25rem,13vw,3.25rem)] sm:text-[clamp(4.5rem,10vh,6.5rem)] font-black tracking-[-0.04em] leading-[0.92] text-balance">
               {brandName}
             </h1>
+            {/* Byline sits inside the headline block so it animates in with the wordmark */}
+            <p className="mt-3 sm:mt-4 mb-0 text-center text-lg sm:text-xl font-medium text-muted-foreground">
+              By{" "}
+              <a
+                href="https://stratacore.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-400 underline underline-offset-4 decoration-blue-400/40 transition-colors duration-200 hover:text-blue-300 hover:decoration-blue-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300 rounded-sm"
+              >
+                Stratacore
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
             <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
               <a
                 href={primaryCtaHref}

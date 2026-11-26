@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Copy, Mail, Send } from "lucide-react";
+import { flowIn, useScrollReveal } from "@/lib/motion";
 
 const CONSULTATION_ENDPOINT = import.meta.env.VITE_CONSULTATION_ENDPOINT?.trim() || "";
-const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL?.trim() || "consult@corelogistics.io";
+const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL?.trim() || "marketing@stratacore.tech";
 
-const STATION_OPTIONS = [
-  "Control Tower (Live Site & Dispatch)",
-  "Gate & Yard Check-In",
-  "Warehouse Floor (Receive, Sort, Pick)",
-  "Driver Cab & e-POD",
-] as const;
+// `value` is what gets stored and sent; `title` and `detail` are only for display.
+const STATION_OPTIONS: readonly { value: string; title: string; detail?: string }[] = [
+  { value: "Control Tower (Live Site & Dispatch)", title: "Control Tower", detail: "Live Site & Dispatch" },
+  { value: "Gate & Yard Check-In", title: "Gate & Yard Check-In" },
+  { value: "Warehouse Floor (Receive, Sort, Pick)", title: "Warehouse Floor", detail: "Receive, Sort, Pick" },
+  { value: "Driver Cab & e-POD", title: "Driver Cab & e-POD" },
+];
 
 interface FormDataState {
   name: string;
@@ -29,7 +31,16 @@ const INITIAL_FORM: FormDataState = {
   notes: "",
 };
 
+function revealConsultation(root: HTMLElement) {
+  const left = root.querySelector("[data-reveal='left']");
+  if (left) flowIn(left, { y: 60 }, { drift: 3 });
+
+  const form = root.querySelector("[data-reveal='form']");
+  if (form) flowIn(form, { x: 80, y: 0 }, { drift: 2 });
+}
+
 export function ConsultationSection() {
+  const sectionRef = useScrollReveal<HTMLElement>(revealConsultation);
   const formRef = useRef<HTMLFormElement>(null);
   const announcerRef = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<FormDataState>(INITIAL_FORM);
@@ -172,7 +183,7 @@ export function ConsultationSection() {
     ].join("\n");
 
   const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-    `CoreLogistics Consultation Request — ${form.company || form.name}`,
+    `CoreLogistics Consultation Request: ${form.company || form.name}`,
   )}&body=${encodeURIComponent(buildSummaryText())}`;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -235,6 +246,7 @@ export function ConsultationSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="consultation"
       aria-labelledby="consultation-heading"
       className="relative scroll-mt-24 py-20 sm:py-28 px-4 sm:px-6"
@@ -243,7 +255,7 @@ export function ConsultationSection() {
 
       <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left: Direct Consultation Context */}
-        <div className="lg:col-span-5">
+        <div data-reveal="left" className="lg:col-span-5">
           <h2
             id="consultation-heading"
             className="text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] text-foreground leading-[1.08] text-balance"
@@ -270,17 +282,17 @@ export function ConsultationSection() {
               <p className="text-xs font-semibold text-muted-foreground">
                 What happens on the call
               </p>
-              <ul className="mt-2 space-y-2 text-sm text-foreground/90 list-none p-0 m-0">
-                <li>• Review your yard layout, dock doors, and current dispatch bottlenecks</li>
-                <li>• Live guided demonstration of Control Tower, Gate, Warehouse, and Driver</li>
-                <li>• Scoping a private pilot tailored to your site and hardware</li>
+              <ul className="mt-2 space-y-2 pl-5 text-sm text-foreground/90 list-disc marker:text-[var(--cl-blue)] m-0">
+                <li>Review your yard layout, dock doors, and current dispatch bottlenecks</li>
+                <li>Live guided demonstration of Control Tower, Gate, Warehouse, and Driver</li>
+                <li>Scoping a private pilot tailored to your site and hardware</li>
               </ul>
             </div>
           </div>
         </div>
 
         {/* Right: Accessible Consultation Form */}
-        <div className="lg:col-span-7 glass-panel rounded-[24px] p-6 sm:p-8">
+        <div data-reveal="form" className="lg:col-span-7 glass-panel rounded-[24px] p-6 sm:p-8">
           {status === "submitted" ? (
             <div className="py-4 space-y-5" role="status">
               <div className="inline-flex items-center gap-2.5 text-[var(--cl-green)] font-bold text-lg">
@@ -350,9 +362,7 @@ export function ConsultationSection() {
                   <label htmlFor="consult-email" className="block text-sm font-semibold text-foreground mb-1">
                     Work email
                   </label>
-                  <span id="consult-email-hint" className="block text-xs text-muted-foreground mb-1.5">
-                    Format: you@company.com
-                  </span>
+                  {/* Hint sits below the input so both columns' inputs line up in the row */}
                   <input
                     id="consult-email"
                     name="email"
@@ -366,6 +376,9 @@ export function ConsultationSection() {
                     onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                     className="cl-input w-full px-3.5 py-2.5 text-sm"
                   />
+                  <span id="consult-email-hint" className="block text-xs text-muted-foreground mt-1.5">
+                    Format: you@company.com
+                  </span>
                   <div id="consult-email-error" className="cl-error-msg">
                     <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Enter a valid work email address (e.g. you@company.com).</span>
@@ -415,25 +428,35 @@ export function ConsultationSection() {
                 </div>
               </div>
 
-              <fieldset className="border-0 p-0 m-0">
+              {/* No m-0 here: it would cancel the form's space-y gap below the stations */}
+              <fieldset className="min-w-0 border-0 p-0">
                 <legend className="text-sm font-semibold text-foreground mb-2">
                   Stations you want to connect
                 </legend>
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {STATION_OPTIONS.map((option) => {
-                    const checked = form.stations.includes(option);
+                    const checked = form.stations.includes(option.value);
                     return (
                       <label
-                        key={option}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[12px] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-subtle)] cursor-pointer text-sm text-foreground"
+                        key={option.value}
+                        className="flex items-start gap-3 px-3.5 py-3 rounded-[12px] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-subtle)] cursor-pointer transition-colors duration-200 hover:border-[var(--cl-blue)] has-[:checked]:border-[var(--cl-blue)] has-[:checked]:bg-[color-mix(in_srgb,var(--cl-blue)_9%,transparent)]"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleStation(option)}
-                          className="w-4 h-4 rounded"
+                          onChange={() => toggleStation(option.value)}
+                          className="mt-0.5 w-4 h-4 shrink-0 rounded accent-[var(--cl-blue)] cursor-pointer"
                         />
-                        <span>{option}</span>
+                        <span className="flex flex-col gap-0.5 min-w-0">
+                          <span className="text-sm font-semibold text-foreground leading-snug">
+                            {option.title}
+                          </span>
+                          {option.detail && (
+                            <span className="text-xs text-muted-foreground leading-snug">
+                              {option.detail}
+                            </span>
+                          )}
+                        </span>
                       </label>
                     );
                   })}
@@ -482,7 +505,7 @@ export function ConsultationSection() {
                   </span>
                 </button>
                 <p className="text-xs text-muted-foreground m-0">
-                  Private consultation only—no public login or shared sandbox.
+                  Private consultation only. No public login or shared sandbox.
                 </p>
               </div>
             </form>
