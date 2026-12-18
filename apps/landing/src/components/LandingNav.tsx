@@ -70,12 +70,7 @@ export function LandingNav() {
       >
         <nav
           aria-label="Primary navigation"
-          className={cn(
-            "relative overflow-hidden rounded-[22px] px-3 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-[box-shadow,background-color] duration-300",
-            scrolled
-              ? "glass-strong shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45),inset_0_1px_0_var(--cl-highlight)]"
-              : "glass-panel shadow-[0_12px_34px_-12px_rgba(0,0,0,0.28),inset_0_1px_0_var(--cl-highlight)]",
-          )}
+          className="liquid-glass relative overflow-hidden rounded-[22px] px-3 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-[box-shadow,background-color] duration-300"
         >
           {/* Specular top rim */}
           <div
@@ -130,7 +125,7 @@ export function LandingNav() {
                     className={cn(
                       "block px-3.5 py-1.5 rounded-[10px] text-[13px] font-semibold transition-all duration-200 no-underline whitespace-nowrap",
                       isActive
-                        ? "bg-[var(--cl-surface-strong)] text-foreground shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18),inset_0_1px_0_var(--cl-highlight)]"
+                        ? "bg-[color-mix(in_srgb,var(--cl-surface-strong)_72%,transparent)] backdrop-blur-md text-foreground shadow-[0_2px_10px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.42)]"
                         : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.05]",
                     )}
                   >
@@ -206,7 +201,7 @@ export function LandingNav() {
         {mobileOpen && (
           <div
             id="mobile-nav-drawer"
-            className="lg:hidden mt-2 glass-strong rounded-[20px] p-2.5 shadow-2xl"
+            className="lg:hidden mt-2 liquid-glass rounded-[20px] p-2.5"
           >
             <ul className="flex flex-col gap-1 list-none m-0 p-0">
               {NAV_LINKS.map((item) => {

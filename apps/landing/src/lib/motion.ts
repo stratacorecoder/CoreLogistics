@@ -59,6 +59,30 @@ export function scrubEach(elements: ArrayLike<Element>, from: gsap.TweenVars = {
 }
 
 /**
+ * One scroll-linked timeline for a group of elements, anchored to `trigger`.
+ *
+ * Use an untransformed wrapper as the trigger. The timeline completes when the wrapper's centre
+ * reaches `endAt` (viewport %), so everything in it is in place before the section reaches the
+ * middle of the screen. Add tweens inside `build` at timeline positions.
+ */
+export function scrubTimeline(
+  trigger: Element,
+  build: (tl: gsap.core.Timeline) => void,
+  options: { start?: number; endAt?: number } = {},
+) {
+  const tl = gsap.timeline({
+    scrollTrigger: {
+      trigger,
+      start: `top ${options.start ?? DEFAULT_START}%`,
+      end: `center ${options.endAt ?? 60}%`,
+      scrub: 0.8,
+    },
+  });
+  build(tl);
+  return tl;
+}
+
+/**
  * Reveal plus continuous parallax drift, driven by one scrubbed timeline.
  *
  * The reveal runs first, then the element keeps drifting as its passage moves through the

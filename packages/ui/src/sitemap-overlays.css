@@ -147,17 +147,13 @@ button.item:hover {
   color: var(--text);
   background: rgba(148, 163, 184, 0.1);
   border: 1px solid rgba(148, 163, 184, 0.16);
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 .map-cell.is-clickable { cursor: pointer; }
+/* Hover draws an inset ring and nothing else. Scaling every cell on pointer
+   move made the whole grid jitter, so cells stay where they are. */
 .map-cell.is-clickable:hover {
-  z-index: 8;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.22);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .map-cell.is-clickable:hover {
-    transform: scale(1.04);
-  }
+  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline-offset: -2px;
 }
 .map-cell.k-empty {
   background: rgba(148, 163, 184, 0.08);

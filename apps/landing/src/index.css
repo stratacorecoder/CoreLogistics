@@ -200,6 +200,21 @@ a {
   background-attachment: fixed;
 }
 
+/* Dark-theme backdrop: black base with the pixel texture from the BackgroundPixelStars demo.
+   The star canvas draws on top of it. Light theme keeps .ambient-mesh. */
+.star-field {
+  background-color: #000;
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAIElEQVR42mIUEhJiwAbevXuHVZyJgUQwqmEUDB0AEGAADd8DEPTX6ksAAAAASUVORK5CYII=");
+  background-size: 10px;
+}
+
+/* Reduced motion: keep the static black backdrop and drop the animated stars */
+@media (prefers-reduced-motion: reduce) {
+  .star-field canvas {
+    display: none;
+  }
+}
+
 /* Frosted Liquid Glass surfaces (DESIGN.md) */
 .glass-panel {
   background: var(--cl-surface);
@@ -222,6 +237,71 @@ a {
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid var(--cl-border);
+}
+
+/* Liquid glass: a clear, heavily blurred fill with a bright specular rim and a diagonal sheen.
+   The rim and sheen are z-index -1 pseudo-elements, so text and controls paint above them. */
+.liquid-glass {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #fff 10%, transparent) 0%, transparent 55%),
+    color-mix(in srgb, var(--cl-surface) 42%, transparent);
+  backdrop-filter: blur(26px) saturate(190%) brightness(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.08);
+  border: 1px solid color-mix(in srgb, #fff 14%, transparent);
+  box-shadow:
+    0 22px 48px -18px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #fff 7%, transparent),
+    inset 0 0 24px color-mix(in srgb, #fff 5%, transparent);
+}
+
+/* Specular rim: bright at the top-left, fading around the edge */
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #fff 62%, transparent) 0%,
+    color-mix(in srgb, #fff 6%, transparent) 36%,
+    transparent 62%,
+    color-mix(in srgb, #fff 26%, transparent) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Sheen: a soft diagonal light band across the glass */
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, #fff 14%, transparent) 0%,
+    transparent 34%,
+    transparent 70%,
+    color-mix(in srgb, #fff 5%, transparent) 100%
+  );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    background: var(--cl-surface-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .data-mono {

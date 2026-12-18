@@ -415,9 +415,15 @@ export function useFitMapCells(cols: number, rows: number) {
       const padY = frameStyle ? parseFloat(frameStyle.paddingTop) + parseFloat(frameStyle.paddingBottom) : 20;
       const borderX = frameStyle ? parseFloat(frameStyle.borderLeftWidth) + parseFloat(frameStyle.borderRightWidth) : 2;
       const borderY = frameStyle ? parseFloat(frameStyle.borderTopWidth) + parseFloat(frameStyle.borderBottomWidth) : 2;
+      // clientWidth/clientHeight include the scroll wrapper's own padding (.map-wrap has 10px).
+      // Subtract it too, or the grid overflows, scrollbars toggle on and off, and the map
+      // refits on every frame.
+      const wrapStyle = getComputedStyle(viewport);
+      const wrapPadX = parseFloat(wrapStyle.paddingLeft) + parseFloat(wrapStyle.paddingRight);
+      const wrapPadY = parseFloat(wrapStyle.paddingTop) + parseFloat(wrapStyle.paddingBottom);
       const gap = 2;
-      const availW = viewport.clientWidth - padX - borderX - 26 - gap * cols;
-      const availH = viewport.clientHeight - padY - borderY - 44 - gap * (rows + 1);
+      const availW = viewport.clientWidth - wrapPadX - padX - borderX - 26 - gap * cols;
+      const availH = viewport.clientHeight - wrapPadY - padY - borderY - 44 - gap * (rows + 1);
       const rawW = Math.floor(availW / cols);
       const rawH = Math.floor(availH / rows);
       const minCellSize = 22;
